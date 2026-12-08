@@ -1,0 +1,2874 @@
+{
+ "note": "Demo pharmacy rack for the LocomotionBot, from rack.py. rail_x_mm = arm base axis along the rail from the rail's R end (needs a home and the encoder scale). Servo counts are commanded counts (calibration 2026-12-07/08). Move to the travel pose before every rail move.",
+ "travel_pose_servo": {
+  "1": 691,
+  "2": 567,
+  "3": 407,
+  "4": 828
+ },
+ "bottle_mm": [
+  30.0,
+  60.0
+ ],
+ "rows": {
+  "0": {
+   "y_mm": 0.0,
+   "board_top_mm": 196.5
+  },
+  "1": {
+   "y_mm": 70.0,
+   "board_top_mm": 203.5
+  },
+  "-1": {
+   "y_mm": -70.0,
+   "board_top_mm": 203.5
+  },
+  "3": {
+   "y_mm": 210.00000000000003,
+   "board_top_mm": 256.5
+  },
+  "-3": {
+   "y_mm": -210.00000000000003,
+   "board_top_mm": 255.5
+  }
+ },
+ "boards": [
+  {
+   "name": "rack_R0",
+   "centre_mm": [
+    510.0,
+    0.0,
+    194.0
+   ],
+   "size_mm": [
+    920.0,
+    50.0,
+    5.0
+   ]
+  },
+  {
+   "name": "rack_R0_end0",
+   "centre_mm": [
+    52.5,
+    0.0,
+    95.8
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    191.5
+   ]
+  },
+  {
+   "name": "rack_R0_end1",
+   "centre_mm": [
+    967.5,
+    0.0,
+    95.8
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    191.5
+   ]
+  },
+  {
+   "name": "rack_W1",
+   "centre_mm": [
+    510.0,
+    70.0,
+    201.0
+   ],
+   "size_mm": [
+    920.0,
+    50.0,
+    5.0
+   ]
+  },
+  {
+   "name": "rack_W1_end0",
+   "centre_mm": [
+    52.5,
+    70.0,
+    99.2
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    198.5
+   ]
+  },
+  {
+   "name": "rack_W1_end1",
+   "centre_mm": [
+    967.5,
+    70.0,
+    99.2
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    198.5
+   ]
+  },
+  {
+   "name": "rack_E1",
+   "centre_mm": [
+    510.0,
+    -70.0,
+    201.0
+   ],
+   "size_mm": [
+    920.0,
+    50.0,
+    5.0
+   ]
+  },
+  {
+   "name": "rack_E1_end0",
+   "centre_mm": [
+    52.5,
+    -70.0,
+    99.2
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    198.5
+   ]
+  },
+  {
+   "name": "rack_E1_end1",
+   "centre_mm": [
+    967.5,
+    -70.0,
+    99.2
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    198.5
+   ]
+  },
+  {
+   "name": "rack_W3",
+   "centre_mm": [
+    510.0,
+    210.0,
+    254.0
+   ],
+   "size_mm": [
+    920.0,
+    50.0,
+    5.0
+   ]
+  },
+  {
+   "name": "rack_W3_end0",
+   "centre_mm": [
+    52.5,
+    210.0,
+    125.8
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    251.5
+   ]
+  },
+  {
+   "name": "rack_W3_end1",
+   "centre_mm": [
+    967.5,
+    210.0,
+    125.8
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    251.5
+   ]
+  },
+  {
+   "name": "rack_E3",
+   "centre_mm": [
+    510.0,
+    -210.0,
+    253.0
+   ],
+   "size_mm": [
+    920.0,
+    50.0,
+    5.0
+   ]
+  },
+  {
+   "name": "rack_E3_end0",
+   "centre_mm": [
+    52.5,
+    -210.0,
+    125.2
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    250.5
+   ]
+  },
+  {
+   "name": "rack_E3_end1",
+   "centre_mm": [
+    967.5,
+    -210.0,
+    125.2
+   ],
+   "size_mm": [
+    5.0,
+    50.0,
+    250.5
+   ]
+  }
+ ],
+ "slots": [
+  {
+   "slot": "W1_01",
+   "row": 1,
+   "item_centre_mm": [
+    120.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 122.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 122.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 122.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_02",
+   "row": 1,
+   "item_centre_mm": [
+    190.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 192.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 192.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 192.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_03",
+   "row": 1,
+   "item_centre_mm": [
+    260.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 262.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 262.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 262.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_04",
+   "row": 1,
+   "item_centre_mm": [
+    330.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 332.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 332.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 332.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_05",
+   "row": 1,
+   "item_centre_mm": [
+    400.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 402.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 402.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 402.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_06",
+   "row": 1,
+   "item_centre_mm": [
+    470.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 472.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 472.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 472.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_07",
+   "row": 1,
+   "item_centre_mm": [
+    540.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 542.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 542.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 542.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_08",
+   "row": 1,
+   "item_centre_mm": [
+    610.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 612.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 612.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 612.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_09",
+   "row": 1,
+   "item_centre_mm": [
+    680.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 682.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 682.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 682.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_10",
+   "row": 1,
+   "item_centre_mm": [
+    750.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 752.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 752.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 752.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_11",
+   "row": 1,
+   "item_centre_mm": [
+    820.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 822.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 822.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 822.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W1_12",
+   "row": 1,
+   "item_centre_mm": [
+    890.0,
+    70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.5,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "shoulder_last",
+    "travel_in_base": 920,
+    "out": "shoulder_first",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 892.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 892.9,
+     "servo": {
+      "0": 920,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 892.9,
+     "servo": {
+      "0": 920,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_01",
+   "row": -1,
+   "item_centre_mm": [
+    120.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 120.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 120.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 120.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_02",
+   "row": -1,
+   "item_centre_mm": [
+    190.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 190.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 190.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 190.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_03",
+   "row": -1,
+   "item_centre_mm": [
+    260.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 260.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 260.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 260.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_04",
+   "row": -1,
+   "item_centre_mm": [
+    330.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 330.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 330.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 330.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_05",
+   "row": -1,
+   "item_centre_mm": [
+    400.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 400.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 400.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 400.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_06",
+   "row": -1,
+   "item_centre_mm": [
+    470.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 470.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 470.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 470.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_07",
+   "row": -1,
+   "item_centre_mm": [
+    540.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 540.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 540.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 540.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_08",
+   "row": -1,
+   "item_centre_mm": [
+    610.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 610.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 610.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 610.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_09",
+   "row": -1,
+   "item_centre_mm": [
+    680.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 680.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 680.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 680.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_10",
+   "row": -1,
+   "item_centre_mm": [
+    750.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 750.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 750.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 750.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_11",
+   "row": -1,
+   "item_centre_mm": [
+    820.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 820.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 820.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 820.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "E1_12",
+   "row": -1,
+   "item_centre_mm": [
+    890.0,
+    -70.0,
+    233.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 3.4,
+   "joint_margin_deg": 5.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "shoulder_first",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 890.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 890.0,
+     "servo": {
+      "0": 105,
+      "1": 393,
+      "2": 418,
+      "3": 407,
+      "4": 487
+     }
+    },
+    "lift": {
+     "rail_x_mm": 890.0,
+     "servo": {
+      "0": 105,
+      "1": 305,
+      "2": 560,
+      "3": 407,
+      "4": 430
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_01",
+   "row": 3,
+   "item_centre_mm": [
+    120.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 128.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 128.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 128.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_02",
+   "row": 3,
+   "item_centre_mm": [
+    190.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 198.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 198.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 198.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_03",
+   "row": 3,
+   "item_centre_mm": [
+    260.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 268.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 268.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 268.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_04",
+   "row": 3,
+   "item_centre_mm": [
+    330.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 338.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 338.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 338.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_05",
+   "row": 3,
+   "item_centre_mm": [
+    400.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 408.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 408.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 408.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_06",
+   "row": 3,
+   "item_centre_mm": [
+    470.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 478.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 478.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 478.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_07",
+   "row": 3,
+   "item_centre_mm": [
+    540.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 548.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 548.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 548.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_08",
+   "row": 3,
+   "item_centre_mm": [
+    610.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 618.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 618.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 618.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_09",
+   "row": 3,
+   "item_centre_mm": [
+    680.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 688.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 688.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 688.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_10",
+   "row": 3,
+   "item_centre_mm": [
+    750.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 758.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 758.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 758.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_11",
+   "row": 3,
+   "item_centre_mm": [
+    820.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 828.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 828.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 828.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "W3_12",
+   "row": 3,
+   "item_centre_mm": [
+    890.0,
+    210.0,
+    286.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 8.9,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 920,
+    "out": "together",
+    "travel_out_base": 920
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 898.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 898.6,
+     "servo": {
+      "0": 920,
+      "1": 575,
+      "2": 340,
+      "3": 407,
+      "4": 445
+     }
+    },
+    "lift": {
+     "rail_x_mm": 898.6,
+     "servo": {
+      "0": 920,
+      "1": 655,
+      "2": 267,
+      "3": 407,
+      "4": 409
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_01",
+   "row": -3,
+   "item_centre_mm": [
+    120.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 120.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 120.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 120.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_02",
+   "row": -3,
+   "item_centre_mm": [
+    190.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 190.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 190.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 190.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_03",
+   "row": -3,
+   "item_centre_mm": [
+    260.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 260.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 260.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 260.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_04",
+   "row": -3,
+   "item_centre_mm": [
+    330.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 330.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 330.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 330.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_05",
+   "row": -3,
+   "item_centre_mm": [
+    400.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 400.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 400.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 400.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_06",
+   "row": -3,
+   "item_centre_mm": [
+    470.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 470.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 470.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 470.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_07",
+   "row": -3,
+   "item_centre_mm": [
+    540.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 540.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 540.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 540.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_08",
+   "row": -3,
+   "item_centre_mm": [
+    610.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 610.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 610.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 610.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_09",
+   "row": -3,
+   "item_centre_mm": [
+    680.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 680.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 680.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 680.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_10",
+   "row": -3,
+   "item_centre_mm": [
+    750.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 750.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 750.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 750.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_11",
+   "row": -3,
+   "item_centre_mm": [
+    820.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 820.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 820.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 820.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  },
+  {
+   "slot": "E3_12",
+   "row": -3,
+   "item_centre_mm": [
+    890.0,
+    -210.0,
+    285.5
+   ],
+   "ok": true,
+   "problems": [],
+   "min_clearance_mm": 4.1,
+   "joint_margin_deg": 9.6,
+   "joint_order": {
+    "in": "together",
+    "travel_in_base": 105,
+    "out": "together",
+    "travel_out_base": 105
+   },
+   "gripper": {
+    "open": 939,
+    "close_to": 753
+   },
+   "steps": {
+    "pre": {
+     "rail_x_mm": 890.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    },
+    "grasp": {
+     "rail_x_mm": 890.0,
+     "servo": {
+      "0": 105,
+      "1": 575,
+      "2": 338,
+      "3": 407,
+      "4": 449
+     }
+    },
+    "lift": {
+     "rail_x_mm": 890.0,
+     "servo": {
+      "0": 105,
+      "1": 653,
+      "2": 268,
+      "3": 407,
+      "4": 411
+     }
+    }
+   }
+  }
+ ]
+}

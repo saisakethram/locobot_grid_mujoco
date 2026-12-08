@@ -1,0 +1,400 @@
+<mujoco model="locobot_rail_v1">
+  <!-- THE SETUP AS IT IS TODAY, 2026-12-05: one straight lane on a free-standing frame.
+       Lane = two facing C-channels (web 6.4, flange 7.9, 147.2 clear, as in the fleet model).
+       MEASURED: rail 1.02 m long, channels 90 mm tall, wheel bottoms 0.985 m above the floor
+       (wheels 65 mm diameter). The bot hangs from it with the arm pointing down.
+       Frame: slotted C-section 35 x 35 x 2, 1.09 m outside to outside along the rail, leg pairs
+       0.14 m wide, each pair tied by a threaded rod at wheel-centre height.
+       STILL ESTIMATED: axle-to-chassis distances and the arm are the fleet model's.
+
+       World frame: floor at z = 0, the lane runs along x from x = 0 to x = 1.02, lane centre y = 0.
+       Bot frame (unchanged): +x = front (N), +y = left (W, camera side), +z = up.
+       Bot, arm and claw are copied from model_fleet.xml unchanged, and so are the joint and
+       actuator names (bot_x, j1_yaw .. j5_wrist_pitch, claw_r; drive_x, a1 .. a5, claw), so
+       locobot_mirror.py and the arm code work with this file as they do with the fleet model.
+       The bot only has bot_x: no cross rail, no turntables, no yaw stage. -->
+  <compiler angle="radian"/>
+
+  <option impratio="10" cone="elliptic"/>
+
+  <size nkey="1"/>
+
+  <visual>
+    <global offwidth="1600" offheight="1200"/>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.55 0.55 0.55"/>
+  </visual>
+
+  <default>
+    <joint damping="0.05"/>
+    <general forcerange="-1.47 1.47" biastype="affine" gainprm="8" biasprm="0 -8"/>
+    <default class="sc15">
+      <joint armature="0.01"/>
+      <general forcerange="-1.67 1.67" gainprm="20" biasprm="0 -20 1"/>
+    </default>
+    <default class="claw">
+      <joint range="0 0.542" armature="0.002" damping="0.02"/>
+      <general ctrlrange="0 0.542" forcerange="-1.67 1.67" gainprm="20" biasprm="0 -20 1"/>
+    </default>
+    <default class="claw_jaw">
+      <joint range="-1.2 0" armature="0.002" damping="0.02"/>
+    </default>
+    <default class="rigid_link">
+
+      <equality solref="0.004" solimp="0.95 0.99"/>
+    </default>
+    <default class="claw_link">
+      <geom size="0.0025 0.003 0.0175" type="box" rgba="0.2 0.2 0.22 1"/>
+    </default>
+    <default class="claw_jawplate">
+      <geom size="0.0035 0.01 0.006" type="box" rgba="0.2 0.2 0.22 1"/>
+    </default>
+    <default class="jaw">
+      <geom size="0.0065 0.01 0.0093" type="box" condim="4" priority="1" friction="1.2 0.02 0.001" solref="0.004" solimp="0.95 0.99 0.0005" rgba="0.9 0.7 0.1 1"/>
+    </default>
+    <default class="claw_vis">
+      <joint armature="0.0001" damping="0.001"/>
+      <geom contype="0" conaffinity="0"/>
+    </default>
+    <default class="cweb">
+      <geom type="box" contype="0" conaffinity="0" rgba="0.45 0.45 0.48 1"/>
+    </default>
+    <default class="angle">
+      <geom type="box" contype="0" conaffinity="0" rgba="0.33 0.35 0.38 1"/>
+    </default>
+    <default class="rod">
+      <geom size="0.004 0 0" type="cylinder" contype="0" conaffinity="0"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <geom name="floor" size="1.5 1.5 0.1" pos="0.5 0 0" type="plane" rgba="0.87 0.86 0.83 1"/>
+    <geom class="cweb" size="0.51 0.0032 0.045" pos="0.51 0.0768 1.0221"/>
+    <geom class="cweb" size="0.51 0.0218 0.00395" pos="0.51 0.0518 1.06315"/>
+    <geom class="cweb" size="0.51 0.0218 0.00395" pos="0.51 0.0518 0.98105"/>
+    <geom class="cweb" size="0.51 0.0032 0.045" pos="0.51 -0.0768 1.0221"/>
+    <geom class="cweb" size="0.51 0.0218 0.00395" pos="0.51 -0.0518 1.06315"/>
+    <geom class="cweb" size="0.51 0.0218 0.00395" pos="0.51 -0.0518 0.98105"/>
+    <geom class="angle" size="0.001 0.0175 0.53355" pos="-0.034 0.0525 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="-0.0175 0.069 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="-0.0175 0.036 0.53355"/>
+    <geom class="angle" size="0.001 0.0175 0.53355" pos="-0.034 -0.0525 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="-0.0175 -0.036 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="-0.0175 -0.069 0.53355"/>
+    <geom class="rod" size="0.004 0.15" pos="-0.0175 0 1.0175" quat="0.707107 0.707107 0 0"/>
+    <geom class="angle" size="0.001 0.0175 0.53355" pos="1.054 0.0525 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="1.0375 0.069 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="1.0375 0.036 0.53355"/>
+    <geom class="angle" size="0.001 0.0175 0.53355" pos="1.054 -0.0525 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="1.0375 -0.036 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="1.0375 -0.069 0.53355"/>
+    <geom class="rod" size="0.004 0.15" pos="1.0375 0 1.0175" quat="0.707107 0.707107 0 0"/>
+    <geom name="rack_R0" size="0.46 0.025 0.0025" pos="0.51 0 0.194" type="box" rgba="0.8 0.68 0.5 1"/>
+    <geom name="rack_R0_end0" size="0.0025 0.025 0.09575" pos="0.0525 0 0.09575" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_R0_end1" size="0.0025 0.025 0.09575" pos="0.9675 0 0.09575" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_W1" size="0.46 0.025 0.0025" pos="0.51 0.07 0.201" type="box" rgba="0.8 0.68 0.5 1"/>
+    <geom name="rack_W1_end0" size="0.0025 0.025 0.09925" pos="0.0525 0.07 0.09925" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_W1_end1" size="0.0025 0.025 0.09925" pos="0.9675 0.07 0.09925" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_E1" size="0.46 0.025 0.0025" pos="0.51 -0.07 0.201" type="box" rgba="0.8 0.68 0.5 1"/>
+    <geom name="rack_E1_end0" size="0.0025 0.025 0.09925" pos="0.0525 -0.07 0.09925" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_E1_end1" size="0.0025 0.025 0.09925" pos="0.9675 -0.07 0.09925" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_W3" size="0.46 0.025 0.0025" pos="0.51 0.21 0.254" type="box" rgba="0.8 0.68 0.5 1"/>
+    <geom name="rack_W3_end0" size="0.0025 0.025 0.12575" pos="0.0525 0.21 0.12575" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_W3_end1" size="0.0025 0.025 0.12575" pos="0.9675 0.21 0.12575" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_E3" size="0.46 0.025 0.0025" pos="0.51 -0.21 0.253" type="box" rgba="0.8 0.68 0.5 1"/>
+    <geom name="rack_E3_end0" size="0.0025 0.025 0.12525" pos="0.0525 -0.21 0.12525" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="rack_E3_end1" size="0.0025 0.025 0.12525" pos="0.9675 -0.21 0.12525" type="box" rgba="0.7 0.58 0.42 1"/>
+    <geom name="dispense_30" size="0.022 0.0006" pos="0.3 0 0.1971" type="cylinder" contype="0" conaffinity="0" rgba="0.95 0.85 0.2 1"/>
+    <geom name="dispense_51" size="0.022 0.0006" pos="0.51 0 0.1971" type="cylinder" contype="0" conaffinity="0" rgba="0.95 0.85 0.2 1"/>
+    <geom name="dispense_72" size="0.022 0.0006" pos="0.72 0 0.1971" type="cylinder" contype="0" conaffinity="0" rgba="0.95 0.85 0.2 1"/>
+    <light pos="0.5 -1 2.5" dir="0 0.371391 -0.928477" diffuse="0.5 0.5 0.5"/>
+    <body name="bot" pos="0.51 0 1.0175">
+      <joint name="bot_x" pos="0 0 0" axis="1 0 0" type="slide" range="-0.425 0.425" damping="2"/>
+      <geom size="0.0325 0.014" pos="0.042 0.051 0" quat="0.707107 -0.707107 0 0" type="cylinder" mass="0.05" rgba="0.12 0.12 0.12 1"/>
+      <geom size="0.0325 0.014" pos="0.042 -0.051 0" quat="0.707107 -0.707107 0 0" type="cylinder" mass="0.05" rgba="0.12 0.12 0.12 1"/>
+      <geom size="0.0325 0.014" pos="-0.042 0.051 0" quat="0.707107 -0.707107 0 0" type="cylinder" mass="0.05" rgba="0.12 0.12 0.12 1"/>
+      <geom size="0.0325 0.014" pos="-0.042 -0.051 0" quat="0.707107 -0.707107 0 0" type="cylinder" mass="0.05" rgba="0.12 0.12 0.12 1"/>
+      <geom name="chassis" size="0.085 0.085 0.055" pos="0 0 -0.11" type="box" mass="1.2" rgba="0.1 0.55 0.6 1"/>
+      <geom size="0.085 0.05" pos="0 0 -0.215" type="cylinder" mass="0.3" rgba="0.9 0.9 0.9 1"/>
+      <geom size="0.01 0.012 0.01" pos="0 0.097 -0.215" type="box" mass="0.02" rgba="0.2 0.2 0.2 1"/>
+      <camera name="down_cam" pos="0 0.097 -0.228" fovy="55"/>
+      <body name="arm_base" pos="0 0 -0.265" quat="0.707105 0 0 0.707108">
+        <joint name="j1_yaw" class="sc15" pos="0 0 0" axis="0 0 1" ref="1.5708" range="-1.549 1.59"/>
+        <geom size="0.04 0.0196" pos="0 0 -0.0196" type="cylinder" mass="0.09" rgba="0.1 0.55 0.6 1"/>
+        <body name="upper_arm" pos="0 0 -0.0391">
+          <joint name="j2_shoulder" class="sc15" pos="0 0 0" axis="0 1 0" range="-0.591 1.074"/>
+          <geom size="0.032 0.06785" pos="0 0 -0.06785" type="capsule" mass="0.12" rgba="0.9 0.9 0.9 1"/>
+          <body name="forearm" pos="0 0 -0.1357">
+            <joint name="j3_elbow" class="sc15" pos="0 0 0" axis="0 1 0" range="-0.45 0.875"/>
+            <geom size="0.028 0.06805" pos="0 0 -0.06805" type="capsule" mass="0.08" rgba="0.9 0.9 0.9 1"/>
+            <body name="wrist_roll" pos="0 0 -0.1361">
+              <joint name="j4_wrist_roll" class="sc15" pos="0 0 0" axis="0 0 1" range="-0.996 0.845"/>
+              <geom size="0.026 0.025" pos="0 0 -0.025" type="capsule" mass="0.04" rgba="0.15 0.15 0.15 1"/>
+              <body name="wrist" pos="0 0 -0.05">
+                <joint name="j5_wrist_pitch" class="sc15" pos="0 0 0" axis="0 1 0" range="-0.809 1.037"/>
+                <geom size="0.025 0.045" pos="0 0 -0.045" type="capsule" mass="0.09" rgba="0.1 0.55 0.6 1"/>
+                <body name="gripper" pos="0 0 -0.09" quat="0.707105 0 0 0.707108">
+                  <geom name="palm" size="0.026 0.012 0.015" pos="0 0 -0.015" type="box" mass="0.06" rgba="0.2 0.2 0.22 1"/>
+                  <geom class="claw_vis" size="0.005 0.013" pos="0.02 0 -0.03" quat="0.707107 -0.707107 0 0" type="cylinder" mass="0" rgba="0.1 0.55 0.6 1"/>
+                  <geom class="claw_vis" size="0.005 0.013" pos="-0.02 0 -0.03" quat="0.707107 -0.707107 0 0" type="cylinder" mass="0" rgba="0.1 0.55 0.6 1"/>
+                  <site name="tip" pos="0 0 -0.0648" size="0.006" rgba="1 0.4 0 1"/>
+                  <body name="link_r" pos="0.02 0 -0.03">
+                    <joint name="claw_r" class="claw" pos="0 0 0" axis="0 -1 0"/>
+                    <geom class="claw_link" pos="0 0.006 -0.0175" mass="0.005"/>
+                    <geom class="claw_link" pos="0 -0.006 -0.0175" mass="0.005"/>
+                    <body name="jaw_r" pos="0 0 -0.035">
+                      <joint name="jaw_r" class="claw_jaw" pos="0 0 0" axis="0 -1 0"/>
+                      <geom class="claw_jawplate" pos="-0.005 0 0.002" mass="0.006"/>
+                      <geom name="pad_r" class="jaw" pos="-0.0125 0 0.0002" mass="0.005"/>
+                    </body>
+                  </body>
+                  <body name="link2_r" pos="0.01 0 -0.03">
+                    <joint name="link2_r" class="claw_vis" pos="0 0 0" axis="0 -1 0"/>
+                    <geom class="claw_vis" size="0.002 0.003 0.0175" pos="0 0 -0.0175" type="box" mass="0.001" rgba="0.35 0.35 0.38 1"/>
+                  </body>
+                  <body name="link_l" pos="-0.02 0 -0.03">
+                    <joint name="claw_l" class="claw" pos="0 0 0" axis="0 1 0"/>
+                    <geom class="claw_link" pos="0 0.006 -0.0175" mass="0.005"/>
+                    <geom class="claw_link" pos="0 -0.006 -0.0175" mass="0.005"/>
+                    <body name="jaw_l" pos="0 0 -0.035">
+                      <joint name="jaw_l" class="claw_jaw" pos="0 0 0" axis="0 1 0"/>
+                      <geom class="claw_jawplate" pos="0.005 0 0.002" mass="0.006"/>
+                      <geom name="pad_l" class="jaw" pos="0.0125 0 0.0002" mass="0.005"/>
+                    </body>
+                  </body>
+                  <body name="link2_l" pos="-0.01 0 -0.03">
+                    <joint name="link2_l" class="claw_vis" pos="0 0 0" axis="0 1 0"/>
+                    <geom class="claw_vis" size="0.002 0.003 0.0175" pos="0 0 -0.0175" type="box" mass="0.001" rgba="0.35 0.35 0.38 1"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="item_W1_01" pos="0.12 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_01" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_02" pos="0.19 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_02" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_03" pos="0.26 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_03" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_04" pos="0.33 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_04" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_05" pos="0.4 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_05" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_06" pos="0.47 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_06" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_07" pos="0.54 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_07" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_08" pos="0.61 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_08" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_09" pos="0.68 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_09" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_10" pos="0.75 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_10" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_11" pos="0.82 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_11" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W1_12" pos="0.89 0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_W1_12" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_01" pos="0.12 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_01" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_02" pos="0.19 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_02" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_03" pos="0.26 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_03" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_04" pos="0.33 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_04" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_05" pos="0.4 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_05" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_06" pos="0.47 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_06" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_07" pos="0.54 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_07" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_08" pos="0.61 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_08" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_09" pos="0.68 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_09" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_10" pos="0.75 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_10" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_11" pos="0.82 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_11" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_E1_12" pos="0.89 -0.07 0.2335">
+      <joint type="free" damping="0"/>
+      <geom name="item_E1_12" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.85 0.3 0.3 1"/>
+    </body>
+    <body name="item_W3_01" pos="0.12 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_01" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_02" pos="0.19 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_02" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_03" pos="0.26 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_03" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_04" pos="0.33 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_04" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_05" pos="0.4 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_05" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_06" pos="0.47 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_06" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_07" pos="0.54 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_07" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_08" pos="0.61 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_08" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_09" pos="0.68 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_09" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_10" pos="0.75 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_10" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_11" pos="0.82 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_11" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_W3_12" pos="0.89 0.21 0.2865">
+      <joint type="free" damping="0"/>
+      <geom name="item_W3_12" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_01" pos="0.12 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_01" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_02" pos="0.19 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_02" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_03" pos="0.26 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_03" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_04" pos="0.33 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_04" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_05" pos="0.4 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_05" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_06" pos="0.47 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_06" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_07" pos="0.54 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_07" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_08" pos="0.61 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_08" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_09" pos="0.68 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_09" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_10" pos="0.75 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_10" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_11" pos="0.82 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_11" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+    <body name="item_E3_12" pos="0.89 -0.21 0.2855">
+      <joint type="free" damping="0"/>
+      <geom name="item_E3_12" size="0.015 0.03" type="cylinder" mass="0.02" rgba="0.35 0.7 0.4 1"/>
+    </body>
+  </worldbody>
+
+  <equality>
+    <joint joint1="claw_l" joint2="claw_r" polycoef="0 1 0 0 0"/>
+    <joint class="rigid_link" joint1="jaw_r" joint2="claw_r" polycoef="0 -1 0 0 0"/>
+    <joint class="rigid_link" joint1="jaw_l" joint2="claw_l" polycoef="0 -1 0 0 0"/>
+    <joint joint1="link2_r" joint2="claw_r" polycoef="0 1 0 0 0"/>
+    <joint joint1="link2_l" joint2="claw_l" polycoef="0 1 0 0 0"/>
+  </equality>
+
+  <actuator>
+    <general name="drive_x" joint="bot_x" ctrlrange="-0.13 0.13" forcerange="-8 8" gainprm="40" biasprm="0 0 -40"/>
+    <general name="a1" class="sc15" joint="j1_yaw" ctrlrange="-1.549 1.59"/>
+    <general name="a2" class="sc15" joint="j2_shoulder" ctrlrange="-0.591 1.074"/>
+    <general name="a3" class="sc15" joint="j3_elbow" ctrlrange="-0.45 0.875"/>
+    <general name="a4" class="sc15" joint="j4_wrist_roll" ctrlrange="-0.996 0.845"/>
+    <general name="a5" class="sc15" joint="j5_wrist_pitch" ctrlrange="-0.809 1.037"/>
+    <general name="claw" class="claw" joint="claw_r"/>
+  </actuator>
+
+  <sensor>
+    <jointpos joint="bot_x" name="bot_x_pos"/>
+    <jointpos joint="j1_yaw" name="q1_pos"/>
+    <jointpos joint="j2_shoulder" name="q2_pos"/>
+    <jointpos joint="j3_elbow" name="q3_pos"/>
+    <jointpos joint="j4_wrist_roll" name="q4_pos"/>
+    <jointpos joint="j5_wrist_pitch" name="q5_pos"/>
+    <jointpos joint="claw_r" name="claw_pos"/>
+  </sensor>
+
+  <keyframe>
+    <key name="park" qpos="0 0 1 0.8 0 1 0 0 0 0 0 0 0.12 0.07 0.2335 1 0 0 0 0.19 0.07 0.2335 1 0 0 0 0.26 0.07 0.2335 1 0 0 0 0.33 0.07 0.2335 1 0 0 0 0.4 0.07 0.2335 1 0 0 0 0.47 0.07 0.2335 1 0 0 0 0.54 0.07 0.2335 1 0 0 0 0.61 0.07 0.2335 1 0 0 0 0.68 0.07 0.2335 1 0 0 0 0.75 0.07 0.2335 1 0 0 0 0.82 0.07 0.2335 1 0 0 0 0.89 0.07 0.2335 1 0 0 0 0.12 -0.07 0.2335 1 0 0 0 0.19 -0.07 0.2335 1 0 0 0 0.26 -0.07 0.2335 1 0 0 0 0.33 -0.07 0.2335 1 0 0 0 0.4 -0.07 0.2335 1 0 0 0 0.47 -0.07 0.2335 1 0 0 0 0.54 -0.07 0.2335 1 0 0 0 0.61 -0.07 0.2335 1 0 0 0 0.68 -0.07 0.2335 1 0 0 0 0.75 -0.07 0.2335 1 0 0 0 0.82 -0.07 0.2335 1 0 0 0 0.89 -0.07 0.2335 1 0 0 0 0.12 0.21 0.2865 1 0 0 0 0.19 0.21 0.2865 1 0 0 0 0.26 0.21 0.2865 1 0 0 0 0.33 0.21 0.2865 1 0 0 0 0.4 0.21 0.2865 1 0 0 0 0.47 0.21 0.2865 1 0 0 0 0.54 0.21 0.2865 1 0 0 0 0.61 0.21 0.2865 1 0 0 0 0.68 0.21 0.2865 1 0 0 0 0.75 0.21 0.2865 1 0 0 0 0.82 0.21 0.2865 1 0 0 0 0.89 0.21 0.2865 1 0 0 0 0.12 -0.21 0.2855 1 0 0 0 0.19 -0.21 0.2855 1 0 0 0 0.26 -0.21 0.2855 1 0 0 0 0.33 -0.21 0.2855 1 0 0 0 0.4 -0.21 0.2855 1 0 0 0 0.47 -0.21 0.2855 1 0 0 0 0.54 -0.21 0.2855 1 0 0 0 0.61 -0.21 0.2855 1 0 0 0 0.68 -0.21 0.2855 1 0 0 0 0.75 -0.21 0.2855 1 0 0 0 0.82 -0.21 0.2855 1 0 0 0 0.89 -0.21 0.2855 1 0 0 0" ctrl="0 0 1 0.8 0 1 0"/>
+  </keyframe>
+</mujoco>

@@ -38,7 +38,7 @@ SAFE_DIST = 0.32          # R1: stop this far from the other bot (center-center)
 STATION_ZONE = 0.27       # R2: swept radius of the 292mm segment (0.146) + bot half-length (0.1235)
 TARGET_MARGIN = 0.28      # R3: refuse targets this close to the other bot
 
-model = mujoco.MjModel.from_xml_path("model_fleet.xml")
+model = mujoco.MjModel.from_xml_path("model_fleet_ideal_arm.xml")   # v1 assumes the old arm layout
 data = mujoco.MjData(model)
 
 TT_ACT = {ST_LEFT: model.actuator("tt_left").id, ST_RIGHT: model.actuator("tt_right").id}

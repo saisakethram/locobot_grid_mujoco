@@ -1,0 +1,217 @@
+<mujoco model="locobot_rail_v1">
+  <!-- THE SETUP AS IT IS TODAY, 2026-12-05: one straight lane on a free-standing frame.
+       Lane = two facing C-channels (web 6.4, flange 7.9, 147.2 clear, as in the fleet model).
+       MEASURED: rail 1.02 m long, channels 90 mm tall, wheel bottoms 0.985 m above the floor
+       (wheels 65 mm diameter). The bot hangs from it with the arm pointing down.
+       Frame: slotted C-section 35 x 35 x 2, 1.09 m outside to outside along the rail, leg pairs
+       0.14 m wide, each pair tied by a threaded rod at wheel-centre height.
+       STILL ESTIMATED: axle-to-chassis distances and the arm are the fleet model's.
+
+       World frame: floor at z = 0, the lane runs along x from x = 0 to x = 1.02, lane centre y = 0.
+       Bot frame (unchanged): +x = front (N), +y = left (W, camera side), +z = up.
+       Bot, arm and claw are copied from model_fleet.xml unchanged, and so are the joint and
+       actuator names (bot_x, j1_yaw .. j5_wrist_pitch, claw_r; drive_x, a1 .. a5, claw), so
+       locobot_mirror.py and the arm code work with this file as they do with the fleet model.
+       The bot only has bot_x: no cross rail, no turntables, no yaw stage. -->
+  <compiler angle="radian"/>
+  <option timestep="0.002" gravity="0 0 -9.81" cone="elliptic" impratio="10"/>
+  <visual><headlight ambient="0.45 0.45 0.45" diffuse="0.55 0.55 0.55"/></visual>
+
+  <default>
+    <joint damping="0.05"/>
+    <position kp="8" forcerange="-1.47 1.47"/>
+    <!-- Waveshare SC15 arm servo: 17 kg.cm @ 8.4 V = 1.67 N.m; kp is a guess -->
+    <default class="sc15">
+      <position kp="20" dampratio="1" forcerange="-1.67 1.67"/>
+      <joint armature="0.01"/>
+    </default>
+    <!-- claw_r opening: jaw face gap = 2 + 70 sin(claw_r) mm. Real gripper (measured 2026-12-08):
+         gap = 0.0591 mm/count * (count - 296), 940 -> 38 mm fully open, so the range stops at 0.542. -->
+    <default class="claw">
+      <joint type="hinge" range="0 0.542" armature="0.002" damping="0.02"/>
+      <position kp="20" dampratio="1" forcerange="-1.67 1.67" ctrlrange="0 0.542"/>
+    </default>
+    <default class="claw_jaw">
+      <joint type="hinge" range="-1.2 0" armature="0.002" damping="0.02"/>
+    </default>
+    <default class="rigid_link">
+      <equality solref="0.004 1" solimp="0.95 0.99 0.001"/>
+    </default>
+    <default class="claw_link">
+      <geom type="box" size="0.0025 0.003 0.0175" mass="0.005" rgba="0.2 0.2 0.22 1"/>
+    </default>
+    <default class="claw_jawplate">
+      <geom type="box" size="0.0035 0.010 0.006" mass="0.006" rgba="0.2 0.2 0.22 1"/>
+    </default>
+    <default class="jaw">
+      <geom type="box" size="0.0065 0.010 0.0093" mass="0.005" rgba="0.9 0.7 0.1 1"
+            condim="4" friction="1.2 0.02 0.001" priority="1"
+            solref="0.004 1" solimp="0.95 0.99 0.0005"/>
+    </default>
+    <default class="claw_vis">
+      <geom contype="0" conaffinity="0" mass="0"/>
+      <joint type="hinge" armature="0.0001" damping="0.001"/>
+    </default>
+    <!-- C-channel of the lane (visual only) -->
+    <default class="cweb">
+      <geom contype="0" conaffinity="0" type="box" rgba="0.45 0.45 0.48 1"/>
+    </default>
+    <!-- slotted C-section of the frame, 35 x 35 x 2 (visual only) -->
+    <default class="angle">
+      <geom contype="0" conaffinity="0" type="box" rgba="0.33 0.35 0.38 1"/>
+    </default>
+    <!-- threaded tie rod (visual only) -->
+    <default class="rod">
+      <geom contype="0" conaffinity="0" type="cylinder" size="0.004" rgba="0.5 0.5 0.5 1"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0.5 -1.0 2.5" dir="0 0.4 -1" diffuse="0.5 0.5 0.5"/>
+    <geom name="floor" type="plane" size="1.5 1.5 0.1" pos="0.5 0 0" rgba="0.87 0.86 0.83 1"/>
+
+    <!-- ============ THE LANE: two C-channels, x 0..1.02, 90 mm tall ============
+         Measured: wheel bottoms (= top face of the lower flanges) 985 mm above the floor.
+         Lower flange 977.1..985.0, web centre 1022.1, upper flange 1059.2..1067.1 (top).
+         Clear height between the flanges 74.2 mm for the 65 mm wheels. -->
+    <geom class="cweb" size="0.51 0.0032 0.045"   pos="0.51  0.0768 1.0221"/>
+    <geom class="cweb" size="0.51 0.0218 0.00395" pos="0.51  0.0518 1.06315"/>
+    <geom class="cweb" size="0.51 0.0218 0.00395" pos="0.51  0.0518 0.98105"/>
+    <geom class="cweb" size="0.51 0.0032 0.045"   pos="0.51 -0.0768 1.0221"/>
+    <geom class="cweb" size="0.51 0.0218 0.00395" pos="0.51 -0.0518 1.06315"/>
+    <geom class="cweb" size="0.51 0.0218 0.00395" pos="0.51 -0.0518 0.98105"/>
+
+    <!-- ============ FRAME: slotted C-section 35 x 35, 2 mm thick ============
+         Measured: 1.09 m outside to outside along the rail, so the 1.02 m rail fits exactly
+         between the legs (1.09 - 2 x 0.035): the legs stand BEYOND the rail ends, one pair at
+         each end (x -0.035..0 and 1.02..1.055), up to the top of the rail (1.0671).
+         Each pair is 0.14 m outside to outside across the rail (centres y = +/-0.0525, a 70 mm
+         gap), web on the outside, flanges pointing in toward the rail.
+         No cross bar on top: each pair is tied by one threaded rod at wheel-centre height
+         (1.0175), sticking out past the legs on both sides. -->
+    <geom class="angle" size="0.001 0.0175 0.53355" pos="-0.0340 0.0525 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="-0.0175 0.0690 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="-0.0175 0.0360 0.53355"/>
+    <geom class="angle" size="0.001 0.0175 0.53355" pos="-0.0340 -0.0525 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="-0.0175 -0.0360 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="-0.0175 -0.0690 0.53355"/>
+    <geom class="rod" fromto="-0.0175 -0.15 1.0175  -0.0175 0.15 1.0175"/>
+    <geom class="angle" size="0.001 0.0175 0.53355" pos="1.0540 0.0525 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="1.0375 0.0690 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="1.0375 0.0360 0.53355"/>
+    <geom class="angle" size="0.001 0.0175 0.53355" pos="1.0540 -0.0525 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="1.0375 -0.0360 0.53355"/>
+    <geom class="angle" size="0.0175 0.001 0.53355" pos="1.0375 -0.0690 0.53355"/>
+    <geom class="rod" fromto="1.0375 -0.15 1.0175  1.0375 0.15 1.0175"/>
+
+    <!-- ============ THE BOT (as in model_fleet.xml) ============
+         Body origin = axle plane: wheel bottom 0.985 + radius 0.0325 = 1.0175. bot_x = 0 is
+         mid-rail (x 0.51); the range stops the 170 mm chassis at the legs' inner faces
+         (x 0 and 1.02): 0.51 - 0.085 = 0.425. -->
+    <body name="bot" pos="0.51 0 1.0175">
+      <joint name="bot_x" type="slide" axis="1 0 0" range="-0.425 0.425" damping="2"/>
+      <geom type="cylinder" size="0.0325 0.014" zaxis="0 1 0" pos=" 0.042  0.051 0" mass="0.05" rgba="0.12 0.12 0.12 1"/>
+      <geom type="cylinder" size="0.0325 0.014" zaxis="0 1 0" pos=" 0.042 -0.051 0" mass="0.05" rgba="0.12 0.12 0.12 1"/>
+      <geom type="cylinder" size="0.0325 0.014" zaxis="0 1 0" pos="-0.042  0.051 0" mass="0.05" rgba="0.12 0.12 0.12 1"/>
+      <geom type="cylinder" size="0.0325 0.014" zaxis="0 1 0" pos="-0.042 -0.051 0" mass="0.05" rgba="0.12 0.12 0.12 1"/>
+      <geom name="chassis" type="box" size="0.085 0.085 0.055" pos="0 0 -0.11" mass="1.2" rgba="0.1 0.55 0.6 1"/>
+      <geom type="cylinder" size="0.085 0.05" pos="0 0 -0.215" mass="0.3" rgba="0.9 0.9 0.9 1"/>
+      <!-- down-looking USB camera on the LEFT (W, +y) side -->
+      <geom type="box" size="0.010 0.012 0.010" pos="0 0.097 -0.215" mass="0.02" rgba="0.2 0.2 0.2 1"/>
+      <camera name="down_cam" pos="0 0.097 -0.228" fovy="55"/>
+
+      <body name="arm_base" pos="0 0 -0.265" euler="0 0 1.5708">
+        <joint class="sc15" name="j1_yaw" type="hinge" axis="0 0 1" ref="1.5708" range="-1.549 1.590"/>
+        <geom type="cylinder" size="0.04 0.0196" pos="0 0 -0.0196" mass="0.09" rgba="0.1 0.55 0.6 1"/>
+        <body name="upper_arm" pos="0 0 -0.0391">
+          <joint class="sc15" name="j2_shoulder" type="hinge" axis="0 1 0" range="-0.591 1.074"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.1357" size="0.032" mass="0.12" rgba="0.9 0.9 0.9 1"/>
+          <body name="forearm" pos="0 0 -0.1357">
+            <joint class="sc15" name="j3_elbow" type="hinge" axis="0 1 0" range="-0.450 0.875"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.1361" size="0.028" mass="0.08" rgba="0.9 0.9 0.9 1"/>
+            <body name="wrist_roll" pos="0 0 -0.1361">
+              <joint class="sc15" name="j4_wrist_roll" type="hinge" axis="0 0 1" range="-0.996 0.845"/>
+              <geom type="capsule" fromto="0 0 0 0 0 -0.05" size="0.026" mass="0.04" rgba="0.15 0.15 0.15 1"/>
+              <body name="wrist" pos="0 0 -0.05">
+                <joint class="sc15" name="j5_wrist_pitch" type="hinge" axis="0 1 0" range="-0.809 1.037"/>
+                <geom type="capsule" fromto="0 0 0 0 0 -0.09" size="0.025" mass="0.09" rgba="0.1 0.55 0.6 1"/>
+                <!-- claw turned 90 deg about the forearm line, as on the real bot (photo 2026-12-05):
+                     the jaws open ALONG the wrist pitch axis (across the rail at park, where the arm's plane is along the rail), not in the
+                     arm's bending plane as in model_fleet.xml -->
+                <body name="gripper" pos="0 0 -0.09" euler="0 0 1.5708">
+                  <site name="tip" pos="0 0 -0.0648" size="0.006" rgba="1 0.4 0 1"/>
+                  <geom name="palm" type="box" size="0.026 0.012 0.015" pos="0 0 -0.015" mass="0.06" rgba="0.2 0.2 0.22 1"/>
+                  <geom class="claw_vis" type="cylinder" size="0.005 0.013" zaxis="0 1 0" pos=" 0.020 0 -0.030" rgba="0.1 0.55 0.6 1"/>
+                  <geom class="claw_vis" type="cylinder" size="0.005 0.013" zaxis="0 1 0" pos="-0.020 0 -0.030" rgba="0.1 0.55 0.6 1"/>
+                  <body name="link_r" pos="0.020 0 -0.030">
+                    <joint class="claw" name="claw_r" axis="0 -1 0"/>
+                    <geom class="claw_link" pos="0 0.006 -0.0175"/>
+                    <geom class="claw_link" pos="0 -0.006 -0.0175"/>
+                    <body name="jaw_r" pos="0 0 -0.035">
+                      <joint class="claw_jaw" name="jaw_r" axis="0 -1 0"/>
+                      <geom class="claw_jawplate" pos="-0.005 0 0.002"/>
+                      <geom class="jaw" name="pad_r" pos="-0.0125 0 0.0002"/>
+                    </body>
+                  </body>
+                  <body name="link2_r" pos="0.010 0 -0.030">
+                    <joint class="claw_vis" name="link2_r" axis="0 -1 0"/>
+                    <geom class="claw_vis" type="box" size="0.002 0.003 0.0175" pos="0 0 -0.0175" mass="0.001" rgba="0.35 0.35 0.38 1"/>
+                  </body>
+                  <body name="link_l" pos="-0.020 0 -0.030">
+                    <joint class="claw" name="claw_l" axis="0 1 0"/>
+                    <geom class="claw_link" pos="0 0.006 -0.0175"/>
+                    <geom class="claw_link" pos="0 -0.006 -0.0175"/>
+                    <body name="jaw_l" pos="0 0 -0.035">
+                      <joint class="claw_jaw" name="jaw_l" axis="0 1 0"/>
+                      <geom class="claw_jawplate" pos="0.005 0 0.002"/>
+                      <geom class="jaw" name="pad_l" pos="0.0125 0 0.0002"/>
+                    </body>
+                  </body>
+                  <body name="link2_l" pos="-0.010 0 -0.030">
+                    <joint class="claw_vis" name="link2_l" axis="0 1 0"/>
+                    <geom class="claw_vis" type="box" size="0.002 0.003 0.0175" pos="0 0 -0.0175" mass="0.001" rgba="0.35 0.35 0.38 1"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <equality>
+    <joint joint1="claw_l"  joint2="claw_r" polycoef="0 1 0 0 0"/>
+    <joint joint1="jaw_r"   joint2="claw_r" polycoef="0 -1 0 0 0" class="rigid_link"/>
+    <joint joint1="jaw_l"   joint2="claw_l" polycoef="0 -1 0 0 0" class="rigid_link"/>
+    <joint joint1="link2_r" joint2="claw_r" polycoef="0 1 0 0 0"/>
+    <joint joint1="link2_l" joint2="claw_l" polycoef="0 1 0 0 0"/>
+  </equality>
+
+  <actuator>
+    <velocity name="drive_x" joint="bot_x" kv="40" ctrlrange="-0.13 0.13" forcerange="-8 8"/>
+    <position class="sc15" name="a1" joint="j1_yaw" ctrlrange="-1.549 1.590"/>
+    <position class="sc15" name="a2" joint="j2_shoulder" ctrlrange="-0.591 1.074"/>
+    <position class="sc15" name="a3" joint="j3_elbow" ctrlrange="-0.450 0.875"/>
+    <position class="sc15" name="a4" joint="j4_wrist_roll" ctrlrange="-0.996 0.845"/>
+    <position class="sc15" name="a5" joint="j5_wrist_pitch" ctrlrange="-0.809 1.037"/>
+    <position class="claw" name="claw" joint="claw_r"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="bot_x_pos" joint="bot_x"/>
+    <jointpos name="q1_pos" joint="j1_yaw"/>
+    <jointpos name="q2_pos" joint="j2_shoulder"/>
+    <jointpos name="q3_pos" joint="j3_elbow"/>
+    <jointpos name="q4_pos" joint="j4_wrist_roll"/>
+    <jointpos name="q5_pos" joint="j5_wrist_pitch"/>
+    <jointpos name="claw_pos" joint="claw_r"/>
+  </sensor>
+
+  <!-- park: arm hanging straight, base at count ~530 = heading 0 (arm's plane along the rail; shoulder
+       count down swings it toward F). Joint ranges: the bot's soft limits of 2026-12-08 through the
+       calibration in reach.py (base: the measured 100..925). -->
+  <keyframe>
+    <key name="park" qpos="0 0 0 0 0 0 0 0 0 0 0 0" ctrl="0 0 0 0 0 0 0"/>
+  </keyframe>
+</mujoco>

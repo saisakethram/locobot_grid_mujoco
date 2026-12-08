@@ -1,34 +1,48 @@
-"""Pick & place v2 — top grasp of a perceived cube from a parked bot, put
-down anywhere on the table.
+"""Pick & place v3 — for the PROTOTYPE arm (model_fleet.xml, 2026-11-21).
+
+What the prototype can do, and what that forces:
+  * The joints only cover their surveyed soft ranges: with the claw (near)
+    vertical the tip lives in a thin band, z ~-0.37..-0.35, out to ~0.12 m
+    from the shoulder axis, and the base can't face within 38 deg of straight
+    ahead. The tables are strips beside each lane (camera side, see the model).
+  * The wrist is ROLL then PITCH. With the forearm tilted, rolling would tip
+    the claw over, so roll stays 0 and the jaws open along the ARM HEADING.
+    A cube looks the same every 90 deg, so a pick (or a placement at a given
+    angle) needs the cube's bearing from the shoulder == its angle (mod 90).
+    The bot supplies that degree of freedom by parking at the right x:
+    Reach.park() finds those spots; the fleet drives there first.
+  * Vertical travel at one spot is only ~10 mm, so the claw can't come down
+    over the cube. But the jaws open ALONG the arm heading, so a small base-yaw
+    swing moves the open claw SIDEWAYS past the cube's faces: the claw opens
+    50 mm beside the cube at grasp height, swings in (the cube passes between
+    the pads, nothing passes over it), and closes.
+  * The claw may tilt up to TILT_MAX in the arm plane (pitch) to reach the far
+    side of the band; the jaws may meet the faces up to JAW_TOL off square
+    (closing squares the cube up).
 
 Picking (steps 2-8):
   look      camera frame with the arm stowed -> detections (perception.py)
-  plan      choose the cube; jaw direction = cube yaw or yaw+90 deg, whichever
-            keeps the open pads clear of neighbouring cubes; IK for the
-            waypoints with the claw vertical; keep-out check on every pose
-            AND along every joint-space leg between them (as move_to will);
-            the other cubes in view are obstacles for the closed-claw legs
-  move      up (claw pulled back and raised) -> rise (to travel height, still
-            short of the table) -> hover (over the cube) -> open claw ->
-            pre (6 cm above) -> descend -> close
+  plan      the nearest wanted cube that is reachable FROM HERE with matching
+            bearing; open pads (and their sweep) clear of neighbours;
+            keep-out check on every pose AND along every joint-space leg (as
+            move_to will), with the claw at the opening it has on that leg
+  move      up (tip 15 mm out, raised; claw closed) -> side (grasp height,
+            50 mm beside the cube) -> open -> swing (base yaw: the cube slides
+            between the pads) -> close
   verify    claw angle: ~asin(gap) for a cube-width grip = holding;
             ~0 = missed; anything else = bad grasp
-  lift      back to pre, re-check the claw -> HOLDING
+  lift      to hover, 7 mm up -> HOLDING (held cube 6 mm above the table)
 
-Placing (place_at(x, y[, yaw]), or automatically when given a dest):
-  plan      the target must be on a table (the cube's corners inset from the
-            edge), clear of the other cubes, with room for the open jaws; the
-            cube is placed at `yaw` (default: as held). The cube turns with the
-            jaws, so rotation = wrist roll; a cube looks the same every 90 deg,
-            so the jaws go along the held direction, or turned 90 deg if that
-            is blocked (choose_jaw — the UI previews the same choice); the carry
-            legs are checked with the held cube's volume, the retreat with the
-            newly placed cube as an obstacle
-  move      hover -> over the target -> pre -> set down -> open -> pre ->
-            hover -> close -> rise -> up -> stow
-  verify    look again with the arm stowed: where did the cube really land?
-place_back() is the same, to the spot it was picked from.
-rotate_held(yaw) turns the held cube in the air (wrist roll) — the manual dial.
+Placing (place_at(x, y[, yaw])): the bot must already be parked where the
+spot's bearing matches the angle (Reach.park); the cube is carried in via
+up, set down, released, the open claw swings out sideways, closes, stows,
+then looks to verify. place_back() puts it back where it was picked.
+
+Carrying (driving with the cube): stow_carry() tucks it into the "up" pose —
+held under the bot, inside its hanging-arm column — state "carrying".
+The dial can't turn a held cube in the air (roll only works with the forearm
+vertical): it sets the angle to put it down at (hold_yaw), and the fleet
+parks to match.
 
 The Picker is a non-blocking state machine: call step(now) every physics
 step. It only talks to the bot through the Hooks, so the same code drives
@@ -38,30 +52,42 @@ the fleet UI and the offline tests (and later the real bot).
 from dataclasses import dataclass
 from typing import Callable
 
-import mujoco
 import numpy as np
 
+import keepout
 import perception
 
-STOW = np.array([0.0, 0.3, -0.6, 0.0, 0.0])
+STOW = np.array([np.pi / 2, 0.0, 0.0, 0.0, 0.0])   # = the real arm's park pose: hanging, plane facing W
 CLAW_OPEN, CLAW_CLOSED = 1.2, 0.0
 CLAW_LINK = 0.035                 # parallelogram link length (model_fleet.xml)
 CLAW_GAP0 = 0.002                 # pad gap when closed
 PAD_W = 0.010                     # pad half-width across the jaw axis
 CLAW_PIVOT = 0.020                # link pivot offset from the claw centre
 CLAW_OUTER = 0.0025               # link half-thickness: outermost claw edge beyond the jaw
-UP_AHEAD, UP_Z = 0.03, -0.19      # "up" waypoint: tip just ahead of the bot, raised.
-                                  # The stowed claw hangs BELOW the tabletop and 61 mm
-                                  # ahead: swinging it forward first clips the table
-RISE_AHEAD = 0.09                 # "rise" waypoint: travel height, just short of the table
-HOVER_Z = -0.15                   # travel height over the table (closed pads ~50 mm over cube tops)
-PRE_DZ = 0.06                     # pre-grasp height above the cube centre
-GRASP_DZ = 0.003                  # tip target above the cube centre
-OBST_MARGIN = 0.005               # clearance kept between open pads and other cubes
+Q_APPROACH = CLAW_OPEN            # approach fully open: 34 mm from the claw centre to each pad
+HOVER_DZ = 0.010                  # hover (lifted): tip above the cube centre, held cube 6 mm off the table
+GRASP_DZ = 0.003                  # grasp: tip above the cube centre
+PLACE_DZ = 0.007                  # release: tip above the placed cube's centre — the held cube
+                                  # (sits 4 mm low) is let go 3 mm above the table. Pressing it
+                                  # INTO the table deflects the compliant servos: the claw slid
+                                  # ~8 mm outward before letting go
+TANG = 0.050                      # side waypoint: claw centre this far beside the cube, across the
+                                  # jaw axis — the claw opens there, then swings in
+UP_R = 0.015                      # "up" / carry pose: tip this far out along the arm heading,
+                                  # at hover height — the held cube stays inside the arm column
+TILT_MAX = np.radians(8.0)        # claw tilt (pitch, in the arm plane) allowed off vertical
+JAW_TOL = np.radians(4.0)         # jaws may meet the cube faces this far off square
+OBST_MARGIN = 0.005               # clearance kept between the claw and other cubes
 TABLE_EDGE = 0.005                # placed cube's corners stay this far inside the table edge
 PLACE_GAP = 0.005                 # min gap between a placed cube and its neighbours
 HELD_DZ = -0.004                  # held cube centre relative to the tip (measured: sits ~4 mm low)
 HELD_R = perception.CUBE / 2 * np.sqrt(2)   # held cube's footprint radius, any yaw in the jaws
+
+ARRIVE_TOL = 0.01                 # rad, worst joint: a move counts as arrived
+PARK_SLACK = 0.004                # m: a park spot must also work this far either side (drive stop error)
+
+_TILTS = sorted(np.linspace(-TILT_MAX, TILT_MAX, 17), key=abs)
+_JAW_STEPS = sorted(np.radians(np.arange(-4.0, 4.01, 1.0)), key=abs)
 
 
 def claw_angle_for(width):
@@ -70,10 +96,6 @@ def claw_angle_for(width):
 
 
 Q_HOLD = claw_angle_for(perception.CUBE)      # ~0.57 rad on a 40 mm cube
-PRESHAPE_CLEAR = 0.008                        # per side, covers arm + perception error
-Q_PRESHAPE = claw_angle_for(perception.CUBE + 2 * PRESHAPE_CLEAR)   # ~0.88 rad, 56 mm:
-# open only as wide as the cube needs — a smaller footprint fits between
-# neighbours, and the parallelogram's pads rise less (35*(1-cos q) mm)
 HOLD_TOL = 0.12                               # rad
 MISS_BELOW = 0.20                             # rad
 
@@ -85,6 +107,7 @@ class Hooks:
     claw_q: Callable[[], float]
     bot_pose: Callable[[], tuple]        # (x, y, yaw) from the rail encoders
     look: Callable[[], list]             # -> [perception.Detection]
+    known: Callable[[], list] = None     # -> registry beliefs (Detections), for cubes out of view
 
 
 def _wrap(a, period):
@@ -113,22 +136,7 @@ def overlaps(a, b, gap):
     return bool(np.any(_in_square(_square_pts(a), b, gap)) or np.any(_in_square(_square_pts(b), a, gap)))
 
 
-def pads_clear(det, jaw_yaw, others, q_open=Q_PRESHAPE):
-    """Footprint of the open jaws around det (pad faces out to the links'
-    outer edge — the jaw plates and links sink below neighbouring cube tops
-    as the claw closes), jaws along jaw_yaw, vs other cubes."""
-    inner = CLAW_GAP0 / 2 + CLAW_LINK * np.sin(q_open)
-    outer = CLAW_PIVOT + CLAW_LINK * np.sin(q_open) + CLAW_OUTER
-    u = np.linspace(inner, outer, 6)
-    v = np.linspace(-PAD_W, PAD_W, 5)
-    uu, vv = np.meshgrid(np.concatenate([u, -u]), v)
-    c, s = np.cos(jaw_yaw), np.sin(jaw_yaw)
-    pts = np.column_stack([det.x + c * uu.ravel() - s * vv.ravel(),
-                           det.y + s * uu.ravel() + c * vv.ravel()])
-    return not any(np.any(_in_square(pts, o, OBST_MARGIN)) for o in others)
-
-
-def jaw_extent(q_open=Q_PRESHAPE):
+def jaw_extent(q_open=Q_APPROACH):
     """(inner, outer, half-width) of each open jaw's footprint, measured from
     the claw centre along / across the jaw axis: pad face to the links'
     outer edge (what pads_clear checks)."""
@@ -136,7 +144,21 @@ def jaw_extent(q_open=Q_PRESHAPE):
             CLAW_PIVOT + CLAW_LINK * np.sin(q_open) + CLAW_OUTER, PAD_W)
 
 
-def jaw_rects(det, jaw_yaw, q_open=Q_PRESHAPE):
+def pads_clear(det, jaw_yaw, others, q_open=Q_APPROACH, sweep=0.0):
+    """Footprint of the open jaws around det, jaws along jaw_yaw, vs other
+    cubes — including the band they sweep coming in from `sweep` (m, across
+    the jaw axis; its sign = the side waypoint's side)."""
+    inner, outer, w = jaw_extent(q_open)
+    u = np.linspace(inner, outer, 6)
+    v = np.linspace(min(-w, sweep - w), max(w, sweep + w), 5 + int(abs(sweep) / 0.005))
+    uu, vv = np.meshgrid(np.concatenate([u, -u]), v)
+    c, s = np.cos(jaw_yaw), np.sin(jaw_yaw)
+    pts = np.column_stack([det.x + c * uu.ravel() - s * vv.ravel(),
+                           det.y + s * uu.ravel() + c * vv.ravel()])
+    return not any(np.any(_in_square(pts, o, OBST_MARGIN)) for o in others)
+
+
+def jaw_rects(det, jaw_yaw, q_open=Q_APPROACH):
     """The two open jaws' footprints around det as (4,2) world corners."""
     inner, outer, w = jaw_extent(q_open)
     c, s = np.cos(jaw_yaw), np.sin(jaw_yaw)
@@ -147,24 +169,118 @@ def jaw_rects(det, jaw_yaw, q_open=Q_PRESHAPE):
     return out
 
 
-def choose_jaw(det, base_jaw, others):
-    """Jaw direction used to set det down: base_jaw if its jaws are clear of
-    the other cubes, else base_jaw + 90 deg (the cube looks the same).
-    Returns (jaw, clear). plan_place tries the same order, so the preview
-    shows what will happen."""
-    for k in (0, 1):
-        jaw = base_jaw + k * np.pi / 2
-        if pads_clear(det, jaw, others):
-            return jaw, True
-    return base_jaw, False
+class Reach:
+    """The prototype arm's reach as pure geometry (link lengths from the
+    model, soft limits from the controller): analytic IK at ANY bot pose, and
+    where to park so a cube can be gripped / set down at a given angle."""
+
+    def __init__(self, model, arm):
+        be = arm.be
+        body = [model.jnt_bodyid[j] for j in be.jids]
+        grip = model.site_bodyid[be.tip]
+        n = lambda v: float(np.linalg.norm(v))
+        # shoulder->elbow, elbow->wrist pitch (through the roll), wrist pitch->tip
+        self.links = (n(model.body_pos[body[2]]),
+                      n(model.body_pos[body[3]]) + n(model.body_pos[body[4]]),
+                      n(model.body_pos[grip]) + n(model.site_pos[be.tip]))
+        pts, bpos, bmat = be.fk(STOW)
+        self.sh_off = (pts[0] - bpos) @ bmat.reshape(3, 3)    # shoulder in the bot frame
+        self.bot_z = float(bpos[2])
+        self.lo, self.hi = arm.soft_lo, arm.soft_hi
+
+    def shoulder(self, bx, by, byaw):
+        c, s = np.cos(byaw), np.sin(byaw)
+        return np.array([bx + c * self.sh_off[0] - s * self.sh_off[1],
+                         by + s * self.sh_off[0] + c * self.sh_off[1], self.bot_z + self.sh_off[2]])
+
+    def ik(self, sh, byaw, target):
+        """Tip -> target with roll 0 and the claw within TILT_MAX of vertical
+        (least tilt first). The arm plane points at the target, so the jaws
+        open along the bearing shoulder->target. Planar: wrist pitch centre =
+        tip + L3 along the (tilted) claw axis, then a 2-link solve for
+        shoulder/elbow (both branches), pitch = tilt - (q2 + q3).
+        Returns q (5,) or None."""
+        L1, L2, L3 = self.links
+        lo, hi = self.lo, self.hi
+        dx, dy = target[0] - sh[0], target[1] - sh[1]
+        r, head = np.hypot(dx, dy), np.arctan2(dy, dx)
+        cands = [(q1, rs) for q1, rs in ((_wrap(head - byaw, 2 * np.pi), r),
+                                         (_wrap(head - byaw + np.pi, 2 * np.pi), -r))
+                 if lo[0] <= q1 <= hi[0]]
+        for t in _TILTS:
+            for q1, rs in cands:
+                # MuJoCo pitch hinges: a link at cumulative angle a points (-sin a, -cos a)
+                # in (arm-plane x, z); the claw's angle is t = q2 + q3 + q5
+                u = -(rs + L3 * np.sin(t))
+                b = sh[2] - (target[2] + L3 * np.cos(t))
+                c = (u * u + b * b - L1 * L1 - L2 * L2) / (2 * L1 * L2)
+                if abs(c) > 1.0:
+                    continue
+                for q3 in (np.arccos(c), -np.arccos(c)):
+                    q2 = np.arctan2(u, b) - np.arctan2(L2 * np.sin(q3), L1 + L2 * np.cos(q3))
+                    q = np.array([q1, q2, q3, 0.0, t - (q2 + q3)])
+                    if np.all(q >= lo) and np.all(q <= hi):
+                        return q
+        return None
+
+    def poses(self, bot, x, y, zc, side=1):
+        """Joint waypoints {up, side, grasp, release, hover} for a cube centred at
+        (x, y, zc) from bot pose (bx, by, byaw), the side waypoint on `side`
+        (+1 = counter-clockwise about the shoulder), or None if any is out of
+        reach. side/grasp at grasp height; release (where a held cube is let
+        go) 4 mm higher; hover 7 mm higher (the lift); up near the arm
+        column, on the side waypoint's heading."""
+        sh = self.shoulder(*bot)
+        gr = self.ik(sh, bot[2], (x, y, zc + GRASP_DZ))
+        rl = self.ik(sh, bot[2], (x, y, zc + PLACE_DZ))
+        hv = self.ik(sh, bot[2], (x, y, zc + HOVER_DZ))
+        if gr is None or rl is None or hv is None:
+            return None
+        r = np.hypot(x - sh[0], y - sh[1])
+        h = np.arctan2(y - sh[1], x - sh[0]) + side * TANG / max(r, 1e-6)
+        sd = self.ik(sh, bot[2], (sh[0] + r * np.cos(h), sh[1] + r * np.sin(h), zc + GRASP_DZ))
+        up = self.ik(sh, bot[2], (sh[0] + UP_R * np.cos(h), sh[1] + UP_R * np.sin(h), zc + HOVER_DZ))
+        if sd is None or up is None:
+            return None
+        return {"up": up, "side": sd, "grasp": gr, "release": rl, "hover": hv}
+
+    def park(self, x, y, zc, cube_yaw, lane_y, x_ok, others=(), prefer=None):
+        """Bot x positions on lane_y (yaw 0) from which a cube centred at
+        (x, y, zc) can be gripped — or set down — with the jaws square to
+        cube_yaw (within JAW_TOL), open pads and their sweep clear of
+        `others`. Returns [(bot_x, jaw)] best first: squarest, then nearest
+        `prefer`."""
+        found = []
+        sy = lane_y + self.sh_off[1]
+        det = perception.Detection("?", x, y, zc + perception.CUBE / 2, cube_yaw, 0, None)
+        for k in range(4):
+            for off in _JAW_STEPS:                       # least off-square first
+                b = cube_yaw + k * np.pi / 2 + off       # bearing shoulder -> cube = jaw direction
+                sb = np.sin(b)
+                if abs(sb) < 0.2 or (y - sy) * sb <= 0:
+                    continue
+                r = (y - sy) / sb
+                bx = x - r * np.cos(b) - self.sh_off[0]
+                if not x_ok(bx):
+                    continue
+                if not any(all(self.poses((bx + e, lane_y, 0.0), x, y, zc, side) is not None
+                               for e in (0.0, -PARK_SLACK, PARK_SLACK))
+                           and pads_clear(det, b, others, sweep=side * TANG) for side in (1, -1)):
+                    continue
+                found.append((abs(off), abs(bx - prefer) if prefer is not None else 0.0, float(bx), float(b)))
+                break
+        found.sort()
+        return [(bx, b) for _, _, bx, b in found]
 
 
 class Picker:
-    def __init__(self, model, data, hooks, name=None, dest=None, tables=()):
+    def __init__(self, model, data, hooks, name=None, dest=None, tables=(), carry=False):
         self.m, self.d, self.h = model, data, hooks
         self.want = name                 # cube colour to pick, or None = nearest
-        self.dest = dest                 # (x, y) to place at after the pick, or None = hold
+        self.dest = dest                 # (x, y[, yaw]) to place at after the pick (same pose), or None
+        self.carry = carry               # after the lift, go to the carry pose (for travel)
         self.tables = tables             # [(lo_xy, hi_xy, top_z)] — where cubes may be placed
+        self.reach = Reach(model, hooks.arm)
         self.state, self.reason = "look", ""
         self.t0 = 0.0
         self.target = None               # Detection being picked
@@ -172,75 +288,40 @@ class Picker:
         self.jaw = None                  # jaw direction of the grasp (world yaw)
         self.dest_det = None             # where the cube is being put (planned pose)
         self.placed = None               # where the camera saw it land
-        self.hold_yaw = None             # held cube's world yaw after rotate_held()
+        self.hold_yaw = None             # angle to set the held cube down at (dial); None = as held
         self.wp = {}                     # waypoint name -> joint angles
         self._queue = []
         self._cur = ""
-        self._scratch = mujoco.MjData(model)
-        # link lengths from the model: shoulder->elbow, elbow->wrist pitch,
-        # wrist pitch->tip (through the roll joint)
-        be = hooks.arm.be
-        body = [model.jnt_bodyid[j] for j in be.jids]
-        self._links = (np.linalg.norm(model.body_pos[body[2]]),
-                       np.linalg.norm(model.body_pos[body[3]]),
-                       np.linalg.norm(model.body_pos[body[4]]) + np.linalg.norm(model.site_pos[be.tip]))
+        self._sub = "move"
+        self._T = 0.0
 
     # ---- status ----
     @property
     def busy(self):
-        return self.state not in ("holding", "done", "failed")
+        return self.state not in ("holding", "carrying", "done", "failed")
 
     def label(self):
         s = self.state.upper()
-        if self.state in ("place", "retreat") and self._cur:
+        if self.state in ("place", "retreat", "stow") and self._cur:
             s += f" ({self._cur})"
         if self.target is not None:
             s += f" {self.target.name}"
         return s + (f" — {self.reason}" if self.reason else "")
 
     # ---- planning ----
-    def ik(self, target, jaw_yaw, seed=None):
-        """Tip -> target (world) with the claw vertical, jaws opening along
-        world angle jaw_yaw. Analytic, §1.10: wrist centre = tip + L3 up;
-        base yaw points the arm plane at it; 2-link planar solve for
-        shoulder/elbow in the ELBOW-BACK branch (the elbow rises behind the
-        shoulder, away from the table; the forearm reaches forward and down);
-        wrist pitch = -(q2+q3) keeps the claw vertical; roll sets the jaws.
-        Checked by FK on the model. Returns (q, ok)."""
-        be, s = self.h.arm.be, self._scratch
-        L1, L2, L3 = self._links
-        byaw = self.h.bot_pose()[2]
-        sh = self._shoulder()
-        w = np.asarray(target, float) + [0.0, 0.0, L3]
-        hx, hy = w[0] - sh[0], w[1] - sh[1]
-        a, b = np.hypot(hx, hy), sh[2] - w[2]           # forward, drop
-        D = (a * a + b * b - L1 * L1 - L2 * L2) / (2 * L1 * L2)
-        if abs(D) > 1.0:
-            return STOW.copy(), False
-        beta = np.arccos(D)                             # elbow-back branch
-        alpha = np.arctan2(a, b) - np.arctan2(L2 * np.sin(beta), L1 + L2 * np.cos(beta))
-        q1 = _wrap(np.arctan2(hy, hx) - byaw, 2 * np.pi)
-        q2, q3 = -alpha, -beta
-        q = np.array([q1, q2, q3, -(q2 + q3), _wrap(jaw_yaw - q1 - byaw, np.pi)])
-        s.qpos[:] = self.d.qpos
-        for adr, v in zip(be.qadr, q):
-            s.qpos[adr] = v
-        mujoco.mj_kinematics(self.m, s)
-        lo, hi = self.h.arm.soft_lo, self.h.arm.soft_hi
-        ok = (np.linalg.norm(s.site_xpos[be.tip] - target) < 1e-3
-              and np.all(q >= lo) and np.all(q <= hi))
-        return q, ok
+    def _ko(self, q, claw_q=None):
+        """Keep-out zones at pose q with the claw at claw_q (None = live)."""
+        return keepout.check(*self.h.arm.be.fk(q, claw=True, claw_q=claw_q))
 
-    def _shoulder(self):
-        """Shoulder (J2) world position at the bot's current pose — on the
-        base-yaw axis, so independent of q1."""
-        return self.h.arm.be.fk()[0][0]
+    def _tip_ok(self, wp, goals):
+        """FK check of the analytic IK on the model, at the bot's pose now."""
+        return all(np.linalg.norm(self.h.arm.be.fk(wp[k])[0][3] - g) < 1e-3 for k, g in goals.items())
 
-    def leg_hits(self, qa, qb, obstacles=(), carrying=False):
+    def leg_hits(self, qa, qb, obstacles=(), carrying=False, claw_q=None):
         """Keep-out zones — and obstacle cubes, checked against the claw's
-        box corners at its CURRENT opening (plus the held cube's volume when
-        carrying) — that a joint-space leg qa -> qb passes through (same
-        sampling as ArmController.move_to)."""
+        box corners at opening claw_q (None = live; plus the held cube's
+        volume when carrying) — that a joint-space leg qa -> qb passes
+        through (same sampling as ArmController.move_to)."""
         n = max(2, int(np.ceil(np.max(np.abs(qb - qa)) / 0.02)) + 1)
         hits = set()
         g = np.linspace(-1.0, 1.0, 3)
@@ -248,9 +329,9 @@ class Picker:
                          for x in g for y in g for z in (-1.0, 1.0)])
         for s in np.linspace(0.0, 1.0, n):
             q = qa + (qb - qa) * s
-            hits |= set(self.h.arm.keepout(q))
+            pts, bpos, bmat, claw = self.h.arm.be.fk(q, claw=True, claw_q=claw_q)
+            hits |= set(keepout.check(pts, bpos, bmat, claw))
             if obstacles:
-                pts, _, _, claw = self.h.arm.be.fk(q, claw=True)
                 if carrying:
                     claw = np.vstack([claw, pts[3] + held])
                 for o in obstacles:
@@ -259,53 +340,64 @@ class Picker:
                         hits.add(f"cube {o.name}")
         return sorted(hits)
 
+    def _check_legs(self, legs):
+        """legs: [(name, qa, qb, obstacles, carrying, claw_q)] -> reason or None."""
+        for nm, qa, qb, obs, carry, cq in legs:
+            hits = self.leg_hits(qa, qb, obs, carrying=carry, claw_q=cq)
+            if hits:
+                return f"{nm} crosses {', '.join(hits)}"
+        return None
+
+    def _plan_cube(self, det, others, bot, side):
+        """Waypoints to grip det from here, coming in from `side`:
+        ((wp, jaw), None) or (None, why)."""
+        zc = det.z - perception.CUBE / 2
+        wp = self.reach.poses(bot, det.x, det.y, zc, side)
+        if wp is None:
+            return None, f"{det.name}: out of reach from here"
+        jaw = wp["grasp"][0] + bot[2]
+        mis = _wrap(jaw - det.yaw, np.pi / 2)
+        if abs(mis) > JAW_TOL + 1e-9:
+            return None, (f"{det.name}: from here the jaws meet it {np.degrees(mis):+.0f}° off square "
+                          "— park where its bearing matches its angle")
+        if not pads_clear(det, jaw, others, sweep=side * TANG):
+            return None, f"{det.name}: neighbours block the pads"
+        if not self._tip_ok(wp, {"hover": [det.x, det.y, zc + HOVER_DZ], "grasp": [det.x, det.y, zc + GRASP_DZ]}):
+            return None, f"{det.name}: IK/FK mismatch"
+        for nm, q, cq in (("up", wp["up"], CLAW_CLOSED), ("side", wp["side"], Q_APPROACH),
+                          ("grasp", wp["grasp"], Q_APPROACH)):
+            hits = self._ko(q, cq)
+            if hits:
+                return None, f"{det.name}: {nm} in keep-out {', '.join(hits)}"
+        # closed out to the side waypoint, clear of every cube (the target
+        # too); open there; swing in open (the target passes between the
+        # pads); lift holding it
+        bad = self._check_legs([
+            ("path from stow", STOW, wp["up"], others + [det], False, CLAW_CLOSED),
+            ("path to the side", wp["up"], wp["side"], others + [det], False, CLAW_CLOSED),
+            ("opening", wp["side"], wp["side"], others + [det], False, Q_APPROACH),
+            ("swing in", wp["side"], wp["grasp"], others, False, Q_APPROACH),
+            ("lift", wp["grasp"], wp["hover"], others, True, Q_HOLD)])
+        if bad:
+            return None, f"{det.name}: {bad}"
+        return (wp, jaw), None
+
     def plan(self, dets):
-        bx, by, byaw = self.h.bot_pose()
+        bot = self.h.bot_pose()
         pool = [d for d in dets if self.want in (None, d.name)]
         if not pool:
             return f"{self.want or 'no'} cube in view"
-        pool.sort(key=lambda d: np.hypot(d.x - bx, d.y - by))
+        pool.sort(key=lambda d: np.hypot(d.x - bot[0], d.y - bot[1]))
         why = ""
         for det in pool:
             others = [o for o in dets if o is not det]
-            for jaw in (det.yaw, det.yaw + np.pi / 2):
-                if not pads_clear(det, jaw, others):
-                    why = f"{det.name}: neighbours block the pads"
-                    continue
-                zc = det.z - perception.CUBE / 2          # cube centre height
-                fwd = np.array([np.cos(byaw), np.sin(byaw)])
-                goals = [("up", [*(np.array([bx, by]) + UP_AHEAD * fwd), UP_Z]),
-                         ("rise", [*(np.array([bx, by]) + RISE_AHEAD * fwd), HOVER_Z]),
-                         ("hover", [det.x, det.y, HOVER_Z]),
-                         ("pre", [det.x, det.y, zc + PRE_DZ]),
-                         ("grasp", [det.x, det.y, zc + GRASP_DZ])]
-                wp, seed, bad = {}, STOW, None
-                for nm, g in goals:
-                    q, ok = self.ik(np.array(g), jaw, seed)
-                    if not ok:
-                        bad = f"{det.name}: {nm} out of reach"
-                        break
-                    hits = self.h.arm.keepout(q)
-                    if hits:
-                        bad = f"{det.name}: {nm} in keep-out {', '.join(hits)}"
-                        break
-                    wp[nm], seed = q, q
-                if not bad:
-                    # closed-claw travel legs see the other cubes; the open-claw
-                    # descent is vertical over the target (pads_clear covers it)
-                    legs = [("stow", STOW, wp["up"], others), ("up", wp["up"], wp["rise"], others),
-                            ("rise", wp["rise"], wp["hover"], others),
-                            ("hover", wp["hover"], wp["pre"], ()), ("pre", wp["pre"], wp["grasp"], ())]
-                    for nm, qa, qb, obs in legs:
-                        hits = self.leg_hits(qa, qb, obs)
-                        if hits:
-                            bad = f"{det.name}: path from {nm} crosses {', '.join(hits)}"
-                            break
-                if bad:
-                    why = bad
-                    continue
-                self.target, self.wp, self.jaw, self.dets = det, wp, jaw, dets
-                return None
+            for side in (1, -1):
+                got, why_s = self._plan_cube(det, others, bot, side)
+                if got:
+                    self.target, self.dets = det, dets
+                    self.wp, self.jaw = got
+                    return None
+                why = why or why_s
         return why
 
     def table_of(self, x, y):
@@ -314,19 +406,26 @@ class Picker:
                 return lo, hi, top
         return None
 
+    def _off(self):
+        """Jaw direction minus the held cube's faces: a whole number of quarter
+        turns (closing squares the cube up to the jaws)."""
+        return np.round((self.jaw - self.target.yaw) / (np.pi / 2)) * (np.pi / 2)
+
     def held_yaw(self):
-        """World yaw the held cube has now (as picked, or as rotated)."""
-        return self.target.yaw if self.hold_yaw is None else self.hold_yaw
+        """World yaw the held cube will be set down at (dial), or as held."""
+        if self.hold_yaw is not None:
+            return self.hold_yaw
+        return self.jaw - self._off()
 
     def _jaw_for(self, cube_yaw):
-        """Jaw direction that puts the cube at cube_yaw (the cube keeps its
-        orientation relative to the jaws from the grasp)."""
-        return cube_yaw + (self.jaw - self.target.yaw)
+        """Jaw direction that holds the cube at cube_yaw."""
+        return cube_yaw + self._off()
 
     def plan_place(self, x, y, yaw=None):
         """Plan putting the held cube down at (x, y) with world yaw `yaw`
-        (None = as held). Returns None (waypoints d_hover / d_pre / d_place
-        stored) or the reason it can't."""
+        (None = as held) FROM THE BOT'S CURRENT POSE. Returns None
+        (waypoints d_up / d_side / d_release / d_hover stored) or the reason
+        it can't."""
         src = self.target
         yaw = self.held_yaw() if yaw is None else yaw
         tbl = self.table_of(x, y)
@@ -342,65 +441,53 @@ class Picker:
             if overlaps(dest, o, PLACE_GAP):
                 return f"too close to {o.name}"
         zc = dest.z - perception.CUBE / 2
-        why = ""
-        for k in (0, 1):                       # same order as choose_jaw
-            jaw = self._jaw_for(yaw) + k * np.pi / 2
-            if not pads_clear(dest, jaw, others):
+        bot = self.h.bot_pose()
+        # where the arm is when the place starts: hover over the pick spot
+        # (holding) or the carry pose (carrying), or — planned before the
+        # pick — the hover the pick will end at
+        start = self.h.arm.wanted.copy() if self.state in ("holding", "carrying") else self.wp["hover"]
+        why = "out of reach from here"
+        for side in (1, -1):
+            wp = self.reach.poses(bot, x, y, zc, side)
+            if wp is None:
+                continue
+            jaw = wp["grasp"][0] + bot[2]
+            mis = _wrap(jaw - yaw, np.pi / 2)
+            if abs(mis) > JAW_TOL + 1e-9:
+                return (f"from here it would land at {np.degrees(yaw + mis):+.0f}°, not {np.degrees(yaw):+.0f}° "
+                        "— park where the spot's bearing matches the angle")
+            if not pads_clear(dest, jaw, others, sweep=side * TANG):
                 why = "no room for the jaws there"
                 continue
-            wp, bad = {}, None
-            for nm, g in (("d_hover", [x, y, HOVER_Z]), ("d_pre", [x, y, zc + PRE_DZ]),
-                          ("d_place", [x, y, zc + GRASP_DZ])):
-                q, ok = self.ik(np.array(g), jaw)
-                if not ok:
-                    bad = f"{nm[2:]} out of reach"
-                    break
-                hits = self.h.arm.keepout(q)
+            if not self._tip_ok(wp, {"hover": [x, y, zc + HOVER_DZ], "grasp": [x, y, zc + GRASP_DZ]}):
+                why = "IK/FK mismatch"
+                continue
+            bad = None
+            for nm, q, cq in (("up", wp["up"], None), ("hover", wp["hover"], None),
+                              ("release", wp["release"], Q_APPROACH), ("side", wp["side"], Q_APPROACH)):
+                hits = self._ko(q, cq)
                 if hits:
-                    bad = f"{nm[2:]} in keep-out {', '.join(hits)}"
+                    bad = f"{nm} in keep-out {', '.join(hits)}"
                     break
-                wp[nm] = q
-            if not bad:
-                # carry with the cube (other cubes are obstacles), set down
-                # vertically (pads_clear + the overlap test cover it), retreat
-                # with the claw closed past the cube just placed
-                legs = [("carry", self.wp["pre"], self.wp["hover"], others, True),
-                        ("carry", self.wp["hover"], wp["d_hover"], others, True),
-                        ("lower", wp["d_hover"], wp["d_pre"], others, True),
-                        ("set down", wp["d_pre"], wp["d_place"], (), False),
-                        ("retreat", wp["d_hover"], self.wp["rise"], others + [dest], False)]
-                for nm, qa, qb, obs, carry in legs:
-                    hits = self.leg_hits(qa, qb, obs, carrying=carry)
-                    if hits:
-                        bad = f"{nm} path crosses {', '.join(hits)}"
-                        break
+            land = perception.Detection(src.name, x, y, dest.z, yaw + mis, 0, None)   # where it really lands
+            # carry in (other cubes are obstacles), set down, open, swing out
+            # sideways open, close clear of everything, back to stow
+            bad = bad or self._check_legs([
+                ("carry", start, wp["up"], others, True, Q_HOLD),
+                ("carry", wp["up"], wp["hover"], others, True, Q_HOLD),
+                ("set down", wp["hover"], wp["release"], (), True, Q_HOLD),
+                ("swing out", wp["release"], wp["side"], others, False, Q_APPROACH),
+                ("closing", wp["side"], wp["side"], others + [land], False, CLAW_CLOSED),
+                ("retreat", wp["side"], wp["up"], others + [land], False, CLAW_CLOSED),
+                ("stow", wp["up"], STOW, others + [land], False, CLAW_CLOSED)])
             if bad:
                 why = bad
                 continue
-            self.wp.update(wp)
+            self.wp.update({f"d_{k}": v for k, v in wp.items()})
             self.place_jaw = jaw
-            self.dest_det = dest
+            self.dest_det = land
             return None
         return why
-
-    def rotate_held(self, now, yaw):
-        """Turn the held cube (in the air, at the pre-grasp height) to world
-        yaw `yaw` with the wrist roll. Of the equivalent rolls (every 90 deg)
-        the one nearest the current roll is used, so a continuously turned
-        dial gives smooth motion. Returns None, or why it can't."""
-        if self.state != "holding":
-            return "not holding a cube"
-        q = self.wp["pre"].copy()
-        byaw = self.h.bot_pose()[2]
-        base = _wrap(self._jaw_for(yaw) - q[0] - byaw, np.pi / 2)
-        cands = [base + n * np.pi / 2 for n in range(-4, 5)]
-        cands = [r for r in cands if self.h.arm.soft_lo[4] <= r <= self.h.arm.soft_hi[4]]
-        q[4] = min(cands, key=lambda r: abs(r - self.h.arm.wanted[4]))
-        if self.h.arm.move_to(q, now) is None:
-            return f"keep-out {', '.join(self.h.arm.refused)}"
-        self.wp["pre"] = q
-        self.hold_yaw = yaw
-        return None
 
     # ---- execution ----
     def _go(self, state, now):
@@ -417,18 +504,19 @@ class Picker:
 
     def _arrived(self, now):
         arm = self.h.arm
-        err = np.max(np.abs(arm.be.read()[:4] - arm.target[:4]))
-        return (arm.done(now) and err < 0.03) or now - self.t0 > self._T + 2.0
+        err = np.max(np.abs(arm.be.read() - arm.target))
+        # 0.01 rad ~ 1.5 mm at the tip: this arm's moves are a few cm, and the
+        # wrist pitch settles over ~1 s — opening/closing early costs mm
+        return (arm.done(now) and err < ARRIVE_TOL) or now - self.t0 > self._T + 2.0
 
     def _fail(self, now):
-        """Retreat to hover (if we got that far) and stow, claw closed."""
-        # retrace the approach (hover -> up -> stow): a direct hover -> stow
-        # leg swings the claw through the table
-        back = {"rise": ["up"], "hover": ["hover", "rise", "up"], "open": ["rise", "up"],
-                "pre": ["hover", "rise", "up"], "descend": ["hover", "rise", "up"],
-                "close": ["pre", "hover", "rise", "up"],
-                "lift": ["pre", "hover", "rise", "up"]}.get(self.state, [])
-        self._queue = [("move", w) for w in back] + [("claw", CLAW_CLOSED), ("move", "stow")]
+        """Retrace the approach: swing back out open (past the cube), close
+        beside it, up, stow."""
+        out = [("claw", Q_APPROACH), ("move", "side"), ("claw", CLAW_CLOSED), ("move", "up")]
+        self._queue = {"side": [("move", "up")],
+                       "open": [("claw", CLAW_CLOSED), ("move", "up")],
+                       "swing": out, "close": out, "lift": out}.get(self.state, []) \
+            + [("claw", CLAW_CLOSED), ("move", "stow")]
         self._after = "failed"
         self._go("retreat", now)
         self._next(now)
@@ -455,21 +543,52 @@ class Picker:
 
     def place_at(self, now, x, y, yaw=None):
         """Put the held cube down at (x, y) with world yaw `yaw` (None = as
-        held), release, stow, then look to verify. Returns None when
+        held), release, stow, then look to verify. The bot must be parked
+        where the spot's bearing matches the angle. Returns None when
         started, else the reason it can't."""
-        if self.state != "holding":
+        if self.state not in ("holding", "carrying"):
             return "not holding a cube"
+        if self.state == "carrying":
+            # the bot may have moved: obstacles from a fresh look, plus the
+            # registry for cubes the claw hides from the camera
+            dets = [d for d in self.h.look() if d.name != self.target.name]
+            seen = {d.name for d in dets}
+            if self.h.known:
+                dets += [k for k in self.h.known() if k.name not in seen and k.name != self.target.name]
+            self.dets = dets
         err = self.plan_place(x, y, yaw)
         if err:
             return err
-        self._queue = [("move", "hover"), ("move", "d_hover"), ("move", "d_pre"),
-                       ("move", "d_place"), ("claw", Q_PRESHAPE), ("move", "d_pre"),
-                       ("move", "d_hover"), ("claw", CLAW_CLOSED), ("move", "rise"),
-                       ("move", "up"), ("move", "stow")]
+        self._queue = [("move", "d_up"), ("move", "d_hover"), ("move", "d_release"), ("claw", Q_APPROACH),
+                       ("move", "d_side"), ("claw", CLAW_CLOSED), ("move", "d_up"), ("move", "stow")]
         self._after = "verify"
         self.reason = ""
         self._go("place", now)
         self._next(now)
+        return None
+
+    def stow_carry(self, now):
+        """Holding -> carry pose (the "up" pose, cube held inside the arm
+        column) so the bot can drive. Returns None when started, else why not."""
+        if self.state != "holding":
+            return "not holding a cube"
+        others = [o for o in self.dets if o.name != self.target.name]
+        bad = self._check_legs([("to carry", self.wp["hover"], self.wp["up"], others, True, Q_HOLD)])
+        if bad:
+            return bad
+        self._queue = [("move", "up")]
+        self._after = "carrying"
+        self._go("stow", now)
+        self._next(now)
+        return None
+
+    def grip_lost(self):
+        """While holding/carrying: has the claw closed past the cube width
+        (cube slipped out)? Returns the reason, or None."""
+        if self.state in ("holding", "carrying"):
+            q = self.h.claw_q()
+            if abs(q - Q_HOLD) > HOLD_TOL:
+                return f"lost the cube (claw {np.degrees(q):.0f}°)"
         return None
 
     def place_back(self, now, keep_reason=False):
@@ -477,10 +596,10 @@ class Picker:
         if self.state != "holding":
             return False
         reason = self.reason
-        self.dest_det = self.target
-        self._queue = [("move", "grasp"), ("claw", Q_PRESHAPE), ("move", "pre"),
-                       ("move", "hover"), ("claw", CLAW_CLOSED), ("move", "rise"),
-                       ("move", "up"), ("move", "stow")]
+        self.dest_det = perception.Detection(self.target.name, self.target.x, self.target.y,
+                                             self.target.z, self.jaw - self._off(), 0, None)
+        self._queue = [("move", "release"), ("claw", Q_APPROACH), ("move", "side"),
+                       ("claw", CLAW_CLOSED), ("move", "up"), ("move", "stow")]
         self._after = "verify"
         self.reason = reason if keep_reason else ""
         self._go("place", now)
@@ -503,22 +622,18 @@ class Picker:
                 return
             self._go("up", now)
             self._move(self.wp["up"], now)
-        elif st in ("up", "rise", "hover", "pre", "descend"):
+        elif st in ("up", "side", "swing"):
             if not self._arrived(now):
                 return
             if st == "up":
-                self._go("rise", now); self._move(self.wp["rise"], now)
-            elif st == "rise":
-                self._go("hover", now); self._move(self.wp["hover"], now)
-            elif st == "hover":
-                self._go("open", now); self.h.set_claw(Q_PRESHAPE)
-            elif st == "pre":
-                self._go("descend", now); self._move(self.wp["grasp"], now)
+                self._go("side", now); self._move(self.wp["side"], now)
+            elif st == "side":
+                self._go("open", now); self.h.set_claw(Q_APPROACH)
             else:
                 self._go("close", now); self.h.set_claw(CLAW_CLOSED)
         elif st == "open":
             if now - self.t0 > 0.8:
-                self._go("pre", now); self._move(self.wp["pre"], now)
+                self._go("swing", now); self._move(self.wp["grasp"], now)
         elif st == "close":
             if now - self.t0 < 1.0:
                 return
@@ -528,10 +643,9 @@ class Picker:
                 self._fail(now)
             elif abs(q - Q_HOLD) > HOLD_TOL:
                 self.reason = f"bad grasp (claw {np.degrees(q):.0f}°, want {np.degrees(Q_HOLD):.0f}°)"
-                self.h.set_claw(Q_PRESHAPE)
                 self._fail(now)
             else:
-                self._go("lift", now); self._move(self.wp["pre"], now)
+                self._go("lift", now); self._move(self.wp["hover"], now)
         elif st == "lift":
             if not self._arrived(now):
                 return
@@ -541,7 +655,11 @@ class Picker:
                 self._fail(now)
             else:
                 self._go("holding", now)
-                if self.dest is not None:
+                if self.carry:
+                    err = self.stow_carry(now)
+                    if err:
+                        self.reason = f"can't go to the carry pose: {err}"
+                elif self.dest is not None:
                     err = self.place_at(now, *self.dest)
                     if err:
                         self.reason = (f"can't place at ({self.dest[0]:.3f}, {self.dest[1]:.3f}): "
@@ -560,7 +678,7 @@ class Picker:
                 note = "placed — but the camera can't see it now"
             self.reason = f"{self.reason}; {note}" if self.reason else note
             self._go("done", now)
-        elif st in ("retreat", "place"):
+        elif st in ("retreat", "place", "stow"):
             if self._sub == "claw":
                 if now - self.t0 > 0.8:
                     self._next(now)

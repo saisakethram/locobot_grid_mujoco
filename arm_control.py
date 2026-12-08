@@ -20,7 +20,7 @@ import numpy as np
 SC15_COUNT = np.deg2rad(210.0 / 1024.0)     # one SC15 count ~ 0.205 deg
 
 # placeholder limits until the Phase 2 bench system-ID measures them
-V_MAX = np.array([1.5, 1.5, 1.5, 2.0, 2.0])  # rad/s per joint (yaw, sh, el, wp, wr)
+V_MAX = np.array([1.5, 1.5, 1.5, 2.0, 2.0])  # rad/s per joint (yaw, sh, el, wrist roll, wrist pitch)
 A_MAX = np.array([4.0, 4.0, 4.0, 6.0, 6.0])  # rad/s^2
 SOFT_MARGIN = 0.05                          # soft limit inset from the hard range (rad)
 
@@ -69,7 +69,7 @@ class SimBackend:
     targets land together, rounded to whole counts, and hold until the next
     write (MuJoCo keeps ctrl between steps = the servo's zero-order hold)."""
 
-    def __init__(self, model, data, actuator_names, tip=None, body=None):
+    def __init__(self, model, data, actuator_names, tip=None, body=None, claw=None):
         self.model, self.data = model, data
         self.act = [model.actuator(a).id for a in actuator_names]
         jids = [model.actuator(a).trnid[0] for a in actuator_names]
@@ -96,6 +96,22 @@ class SimBackend:
                                and (model.geom_contype[g] or model.geom_conaffinity[g])]
         self._corners = np.array([[sx, sy, sz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)])
         self.range = np.array([model.jnt_range[j] for j in jids])
+        # the chain points for keep-out: shoulder, elbow, wrist PITCH. The roll
+        # joint (actuator 4) sits on the forearm line, so it adds no point.
+        self.chain = [jids[1], jids[2], jids[4]]
+        # claw joint (claw=name) + the joints the equalities slave to it, as
+        # (qpos adr, coefficient): lets fk() pose the claw at any opening
+        self.claw_followers = []
+        if claw:
+            coef = {model.joint(claw).id: 1.0}
+            for _ in range(4):                    # chains: claw_l <- claw_r, jaw_l <- claw_l
+                for e in range(model.neq):
+                    if model.eq_type[e] != mujoco.mjtEq.mjEQ_JOINT:
+                        continue
+                    j1, j2 = model.eq_obj1id[e], model.eq_obj2id[e]
+                    if j2 in coef and j1 not in coef:
+                        coef[j1] = coef[j2] * model.eq_data[e][1]
+            self.claw_followers = [(model.jnt_qposadr[j], c) for j, c in coef.items()]
         self.ctrlrange = np.array([model.actuator_ctrlrange[a] for a in self.act])
 
     def limits(self):
@@ -112,19 +128,22 @@ class SimBackend:
         for a, v in zip(self.act, q):
             self.data.ctrl[a] = v
 
-    def fk(self, q=None, claw=False):
-        """World points [shoulder, elbow, wrist, tip] and the bot body pose
-        (pos, mat) for arm angles q at the bot's CURRENT position. q=None =
-        the live measured pose. (Hardware: chain FK from the rail encoder.)
-        claw=True also returns the claw's box corners (N,3) at the live
-        claw opening."""
+    def fk(self, q=None, claw=False, claw_q=None):
+        """World points [shoulder, elbow, wrist pitch, tip] and the bot body
+        pose (pos, mat) for arm angles q at the bot's CURRENT position. q=None
+        = the live measured pose. (Hardware: chain FK from the rail encoder.)
+        claw=True also returns the claw's box corners (N,3) — at the live
+        claw opening, or at claw_q (rad) when given."""
         s = self._scratch
         s.qpos[:] = self.data.qpos
         if q is not None:
             for a, v in zip(self.qadr, q):
                 s.qpos[a] = v
+        if claw_q is not None:
+            for a, c in self.claw_followers:
+                s.qpos[a] = c * claw_q
         mujoco.mj_kinematics(self.model, s)
-        pts = [s.xanchor[j].copy() for j in self.jids[1:4]] + [s.site_xpos[self.tip].copy()]
+        pts = [s.xanchor[j].copy() for j in self.chain] + [s.site_xpos[self.tip].copy()]
         out = (pts, s.xpos[self.body].copy(), s.xmat[self.body].copy())
         if not claw:
             return out

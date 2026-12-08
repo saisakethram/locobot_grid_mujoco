@@ -2,8 +2,8 @@
 
 What exists today (see `perception.py`, `pick.py`, `run_fleet2.py`):
 camera → cube pose (≤0.5 mm, ≤1.5°) → top grasp with the jaws aligned to the cube →
-place anywhere on the **same** table at any yaw (≈1 mm, ≈0.1°) → camera re-check.
-Choose a colour + click a spot; the table's bot drives to its lane end first.
+place anywhere on **either** table at any yaw (≈1 mm, ≈0.1°) — carrying it through a turntable
+for the other table → camera re-check. Choose a colour + click a spot; the right bot does the rest.
 
 Each layer below lists what it adds, what we already know constrains it, and a rough
 size (S = a session, M = a few, L = needs design/hardware decisions).
@@ -42,20 +42,28 @@ Choose the final yaw, not just position.
 - Camera: the expected cube pixel size and projection plane scale with depth. An
   unknown height could be *estimated* from apparent cube size and checked against the prior.
 
-### 3. Moving cubes between tables — M/L
-Right now this is refused. Options:
-- **Transfer shelf** between the lanes (y ≈ 0.33–0.45, x 1.80–1.96) that both bots
-  can reach: A places, B picks. Simplest, and it reuses everything.
-- **Carry through a turntable:** a bot stows *with* the cube and changes lanes. Needs
-  a stow-with-payload pose (the cube hangs ~20 mm below the claw) and certification rules.
-- **Hand-to-hand handoff in the air:** the shoulders are ~0.32 m apart at the lane
-  ends, so it's geometrically possible, but needs two-arm coordination.
-
-### 4. Carry while driving — M
-Pick at one table, drive, place elsewhere (depends on 3 for another lane).
-- Stow-with-cube pose: the seatbelt and stow certification must accept a loaded arm.
-- Sag feed-forward with payload (+30 g at the tip).
-- Reservations: the held cube lengthens the stowed-arm column.
+### 3 + 4. Carry while driving, place on the other table — M — ✅ DONE
+Built as **carry through a turntable** (the transfer shelf / in-air handoff stay open).
+- After the lift the arm goes hover → rise → **carry pose** (the "up" waypoint: tip
+  30 mm ahead of the bot, z −0.19, cube above table height). Horizontal reach ~40 mm,
+  inside the planner's stowed-arm column, so a carrying bot counts as stowed: the
+  seatbelt lets it drive and turn, and reservations stay valid.
+- The planner routes it through a turntable to the far lane end; an idle bot parked
+  there is shunted aside (existing plan-time shunt). The drive is retried while
+  blocked (every 2 s, gives up after 90 s and keeps carrying).
+- At the far table the place is re-planned from the new pose; obstacles come from a
+  fresh look plus the registry (for cubes the claw hides from the camera).
+- Grip is watched while carrying: the claw closing past the cube width = "lost the
+  cube", task dropped.
+- UI: colour + click on the *other* table does it all (drive → pick → carry → place →
+  verify). Or hold a cube (dial to rotate) and click the other table. A carrying bot
+  can also be driven by hand (map click), then click a table spot.
+- Contact fix it needed: elliptic friction cones + `impratio="10"`. With the default
+  pyramidal cone a held cube crept ~0.3 mm/s along the pads (9 mm per trip); now none.
+- Measured: A→B and B→A placements 0.2–0.3 mm / 0.1° from target (incl. with the other
+  bot shunted aside); same-table placements unchanged (≤1.3 mm).
+- Still open: sag feed-forward ignores the 30 g payload (not measurable here); the
+  bot keeps driving to the lane end after a lost cube; transfer shelf / in-air handoff.
 
 ### 5. Stacking — M
 Place on top of another cube.
@@ -157,7 +165,7 @@ Same stow-clearance rule; needs sideways reach (J1 yaw) and per-location reach m
 ---
 
 ## Suggested order
-1. **Rotation** (S): small, visible, reuses everything.
+1. ~~Rotation~~ ✅ · ~~Carry to the other table~~ ✅
 2. **Different table heights** (M): turns hard-coded heights into table-relative ones,
    which later layers need anyway.
 3. **Task queue + PICK/PLACE in the planner** (M): the base for compound commands.

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LocomotionBot dashboard</title>
+<style>
+  :root {
+    --bg: #14171c; --panel: #1c2027; --edge: #2a303a; --text: #d8dde5; --dim: #8a93a1;
+    --accent: #3fb7c2; --accent-dim: #24656c; --warn: #e0a83a; --ok: #4cc47a; --bad: #e0604f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+               font: 13px/1.35 system-ui, "Segoe UI", sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr minmax(150px, 24vh); height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--edge); }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--accent-dim); color: #e8fbfc;
+           text-transform: uppercase; letter-spacing: .06em; }
+  .badge.off { background: #5a2a24; }
+  .badge.real { background: #8a5a12; }
+  .badge.watch { background: #3d4a5a; }
+  .realctl { display: flex; align-items: center; gap: 6px; }
+  .realctl[hidden] { display: none; }
+  .realctl button { padding: 4px 10px; font-size: 12px; }
+  .realctl button.on { background: var(--accent-dim); border-color: var(--accent); }
+  .realctl .readout.warn { color: var(--warn); }
+  .realctl button.warnbtn { border-color: var(--warn); color: var(--warn); }
+  button.stop { background: #8c2a20; border-color: #c0392b; font-weight: 700; padding: 5px 18px; letter-spacing: .05em; }
+  button.stop:hover { background: #a83226; }
+  header .spacer { flex: 1; }
+  header .readout { color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  main { display: grid; grid-template-columns: minmax(260px, 23%) 1fr minmax(270px, 22%); gap: 10px;
+         padding: 10px; min-height: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 10px; min-height: 0; }
+  .label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; margin: 0 0 6px; }
+  img.view { width: 100%; display: block; border-radius: 5px; background: #000; aspect-ratio: 4 / 3; object-fit: contain; }
+
+  /* left column */
+  .left { display: flex; flex-direction: column; gap: 10px; }
+  .jog { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { font: inherit; color: var(--text); background: #262c35; border: 1px solid #353c48; border-radius: 6px;
+           padding: 8px 10px; cursor: pointer; user-select: none; }
+  button:hover { background: #2d3440; }
+  button:active, button.held { background: var(--accent-dim); border-color: var(--accent); }
+  .jog button { font-size: 15px; padding: 14px 0; }
+  .jog button span { display: block; font-size: 11px; color: var(--dim); }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row input { flex: 1; }
+  .value { font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+  input[type=range] { accent-color: var(--accent); }
+  .railbar { position: relative; height: 18px; border-radius: 4px; background: #262c35; border: 1px solid #353c48; }
+  .railbar .bot { position: absolute; top: 2px; bottom: 2px; width: 22px; margin-left: -11px; border-radius: 3px;
+                  background: var(--accent); transition: left .1s linear; }
+  .railbar .ends { position: absolute; inset: auto 4px -16px 4px; display: flex; justify-content: space-between;
+                   font-size: 10px; color: var(--dim); }
+
+  .cam-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .seg { display: inline-flex; }
+  .seg button { padding: 2px 10px; font-size: 11px; border-radius: 0; }
+  .seg button:first-child { border-radius: 5px 0 0 5px; }
+  .seg button:last-child { border-radius: 0 5px 5px 0; border-left: 0; }
+  .seg button.on { background: var(--accent-dim); border-color: var(--accent); }
+  .cam-note { font-size: 11px; color: var(--warn); margin-top: 5px; min-height: 1em; }
+
+  /* centre: four views */
+  .views { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; min-height: 0; }
+  .views figure { margin: 0; position: relative; min-height: 0; display: flex; }
+  .views figure img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; }
+  .views figcaption { position: absolute; top: 6px; left: 8px; font-size: 11px; color: #c9d1db;
+                      background: rgba(0,0,0,.45); padding: 1px 7px; border-radius: 4px; }
+
+  /* right column */
+  .right { display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  .dials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; }
+  .dial { text-align: center; }
+  .dial svg { width: 100%; max-width: 96px; touch-action: none; cursor: grab; }
+  .dial svg:active { cursor: grabbing; }
+  .dial .name { font-size: 11px; color: var(--dim); }
+  .dial .deg { font-variant-numeric: tabular-nums; font-size: 14px; }
+  .dial .tgt { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .force { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .lamp { width: 16px; height: 16px; border-radius: 50%; background: #3a3f48; box-shadow: inset 0 0 0 1px #4b525e; flex: none; }
+  .lamp.busy { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+  .lamp.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .force .text { flex: 1; }
+  .force .n { font-variant-numeric: tabular-nums; color: var(--dim); }
+
+  /* terminal */
+  footer { margin: 0 10px 10px; display: flex; flex-direction: column; min-height: 0;
+           background: #0d0f12; border: 1px solid var(--edge); border-radius: 8px; }
+  #log { flex: 1; overflow: auto; padding: 8px 12px; font: 12px/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
+  #log .cmd { color: var(--accent); }
+  #log .err { color: var(--bad); }
+  .prompt { display: flex; align-items: center; border-top: 1px solid var(--edge); padding: 6px 12px; gap: 8px;
+            font: 12px Consolas, "Cascadia Mono", monospace; }
+  .prompt input { flex: 1; background: transparent; border: 0; outline: none; color: var(--text); font: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LocomotionBot</h1>
+  <span id="mode" class="badge">simulation</span>
+  <span class="realctl" id="realctl" hidden>
+    <button id="b-rail" title="Servo power (off parks the arm first)">Servo power</button>
+    <button id="b-arm" title="Nano: allow driving">ARM</button>
+    <button id="b-clear" title="Nano: clear a fault">CLEAR</button>
+    <button id="b-sw" title="Use / ignore the rail's limit switches (they come back ON after a Nano reset)">Limit switches</button>
+    <button id="b-park" title="Arm to the bot's park pose (slow), then torque off">PARK</button>
+    <span class="readout" id="nano"></span>
+  </span>
+  <span class="spacer"></span>
+  <span class="readout" id="summary">connecting…</span>
+  <button id="b-stop" class="stop" title="Stop the rail and any arm move (key: Esc)">STOP</button>
+</header>
+
+<main>
+  <section class="left">
+    <div class="panel">
+      <div class="cam-head">
+        <p class="label" style="margin:0">Camera</p>
+        <span class="seg"><button id="cam-bot">Bot</button><button id="cam-sim">Sim</button></span>
+      </div>
+      <img class="view" id="v-camera" alt="Bot camera">
+      <div class="cam-note" id="cam-note"></div>
+    </div>
+    <div class="panel">
+      <p class="label">Rail</p>
+      <div class="jog">
+        <button id="rev" title="Hold to move in reverse">◁ R<span>reverse</span></button>
+        <button id="fwd" title="Hold to move forward">F ▷<span>forward</span></button>
+      </div>
+      <p class="label" style="margin-top:12px">Speed</p>
+      <div class="slider-row">
+        <input type="range" id="speed" min="5" max="130" step="5" value="60">
+        <span class="value" id="speed-v">60 mm/s</span>
+      </div>
+      <p class="label" style="margin-top:12px">Position</p>
+      <div class="railbar"><div class="bot" id="railbot"></div><div class="ends"><span id="rail-lo"></span><span id="rail-x"></span><span id="rail-hi"></span></div></div>
+      <div style="height:16px"></div>
+    </div>
+  </section>
+
+  <section class="views">
+    <figure><img class="view" id="v-perspective" alt=""><figcaption>3D</figcaption></figure>
+    <figure><img class="view" id="v-top" alt=""><figcaption>Top</figcaption></figure>
+    <figure><img class="view" id="v-end" alt=""><figcaption>End — along the rail</figcaption></figure>
+    <figure><img class="view" id="v-side" alt=""><figcaption>Side</figcaption></figure>
+  </section>
+
+  <section class="right">
+    <div class="panel">
+      <p class="label">Arm joints</p>
+      <div class="dials" id="dials"></div>
+    </div>
+    <div class="panel">
+      <p class="label">Gripper</p>
+      <div class="slider-row">
+        <span class="value" style="min-width:0;text-align:left;color:var(--dim)">closed</span>
+        <input type="range" id="grip" min="0" max="100" step="1" value="100">
+        <span class="value" style="min-width:0;color:var(--dim)">open</span>
+      </div>
+      <div class="slider-row" style="justify-content:space-between;margin-top:4px">
+        <span class="tgt" style="color:var(--dim)">now <span id="grip-now">–</span></span>
+        <span class="tgt" style="color:var(--dim)">set <span id="grip-v">100%</span></span>
+      </div>
+      <div class="force">
+        <button id="gripf" title="Close until the jaws feel something, then hold">Grip (detect)</button>
+        <span class="lamp" id="lamp"></span>
+        <span class="text"><span id="force-t">Nothing held</span><br><span class="n" id="force-n">0.0 N</span></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div id="log"></div>
+  <div class="prompt"><span style="color:var(--accent)">&gt;</span><input id="cmd" placeholder="type a command, e.g. help, f 100, j2 20, gripf" autocomplete="off" spellcheck="false"></div>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const send = (cmd, quiet = false) =>
+  fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({cmd, quiet})})
+    .then(r => r.json()).catch(() => ({out: ""}));
+
+// ---------- live images: each one fetches its next frame when the last one has loaded ----------
+for (const name of ["perspective", "top", "end", "side"]) {
+  const img = $("v-" + name);
+  const next = () => { img.src = "/frame/" + name + "?t=" + Date.now(); };
+  img.onload = () => setTimeout(next, 50);
+  img.onerror = () => setTimeout(next, 500);
+  next();
+}
+
+// ---------- camera: the real bot's stream (camera_view.py on the bot), or the simulated one ----------
+// The page never talks to the bot directly: dashboard.py relays the stream at /bot_camera.
+const camImg = $("v-camera");
+let camMode = null, camUrl = "", camAuto = true, camRetry = null;
+function setCam(mode, note = "") {
+  camMode = mode;
+  $("cam-bot").classList.toggle("on", mode === "bot");
+  $("cam-sim").classList.toggle("on", mode === "sim");
+  $("cam-note").textContent = note;
+  if (mode === "bot") camImg.src = "/bot_camera?t=" + Date.now();
+  else camImg.src = "/frame/camera?t=" + Date.now();
+}
+function retryBotCam() {
+  // while showing Sim because the bot camera failed, look for it every 5 s and switch back when it answers
+  clearTimeout(camRetry);
+  camRetry = setTimeout(() => {
+    if (camMode !== "sim" || !camAuto) return;
+    const ctl = new AbortController();
+    fetch("/bot_camera", {signal: ctl.signal})
+      .then(r => { ctl.abort(); if (r.ok && camMode === "sim" && camAuto) setCam("bot"); else retryBotCam(); })
+      .catch(() => retryBotCam());
+  }, 5000);
+}
+camImg.onload = () => { if (camMode === "sim") setTimeout(() => { if (camMode === "sim") camImg.src = "/frame/camera?t=" + Date.now(); }, 50); };
+camImg.onerror = () => {
+  if (camMode === "bot") {
+    setCam("sim", "Bot camera not reachable at " + camUrl + " - is camera_view.py running on the bot? " +
+                  "Showing the simulated camera; trying again every 5 s.");
+    retryBotCam();
+  } else setTimeout(() => { if (camMode === "sim") camImg.src = "/frame/camera?t=" + Date.now(); }, 500);
+};
+$("cam-bot").addEventListener("click", () => { camAuto = true; setCam("bot"); });
+$("cam-sim").addEventListener("click", () => { camAuto = false; clearTimeout(camRetry); setCam("sim"); });
+
+// ---------- rail jog: hold a button; the command repeats while held ----------
+let speed = 60;
+function holdButton(btn, dir) {
+  let timer = null;
+  const go = () => send(`jog ${dir} ${speed / 1000}`, true);
+  const start = e => { e.preventDefault(); if (timer) return; btn.classList.add("held"); go(); timer = setInterval(go, 150); };
+  const end = () => { if (!timer) return; clearInterval(timer); timer = null; btn.classList.remove("held"); send("stop", true); };
+  btn.addEventListener("pointerdown", start);
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, end));
+}
+holdButton($("fwd"), "f");
+holdButton($("rev"), "r");
+$("speed").addEventListener("input", e => {
+  speed = +e.target.value; $("speed-v").textContent = speed + " mm/s";
+});
+$("speed").addEventListener("change", () => send("speed " + speed, true));
+
+// ---------- joint dials ----------
+const SWEEP = 135;                       // the dial face runs from -135 deg to +135 deg
+const dials = [];
+function polar(cx, cy, r, a) { const t = (a - 90) * Math.PI / 180; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; }
+function arc(r, a0, a1) {
+  const [x0, y0] = polar(60, 60, r, a0), [x1, y1] = polar(60, 60, r, a1);
+  return `M${x0} ${y0} A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${x1} ${y1}`;
+}
+function makeDial(j, i) {
+  const el = document.createElement("div");
+  el.className = "dial";
+  el.innerHTML = `
+    <svg viewBox="0 0 120 120">
+      <path d="${arc(46, -SWEEP, SWEEP)}" stroke="#2f3641" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path class="val" stroke="var(--accent)" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <line class="needle" x1="60" y1="60" stroke="#e8edf3" stroke-width="3" stroke-linecap="round"/>
+      <circle class="tgt-dot" r="5" fill="var(--warn)"/>
+      <circle cx="60" cy="60" r="7" fill="#2a303a"/>
+      <text x="60" y="100" text-anchor="middle" fill="var(--dim)" font-size="11">${j.label}</text>
+    </svg>
+    <div class="deg">–</div><div class="name">${j.name}</div><div class="tgt">set –</div>`;
+  const d = {el, j, target: j.target, dragging: false, lastSend: 0, idx: i + 1};
+  const svg = el.querySelector("svg");
+  const toAngle = v => -SWEEP + (v - d.j.min) / (d.j.max - d.j.min) * 2 * SWEEP;
+  const fromAngle = a => d.j.min + (a + SWEEP) / (2 * SWEEP) * (d.j.max - d.j.min);
+  d.toAngle = toAngle;
+  const setFromPointer = e => {
+    const r = svg.getBoundingClientRect();
+    let a = Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180 / Math.PI;
+    a = Math.max(-SWEEP, Math.min(SWEEP, a));
+    d.target = fromAngle(a);
+    draw(d);
+    const now = Date.now();
+    if (now - d.lastSend > 60) { d.lastSend = now; send(`j${d.idx} ${d.target.toFixed(1)}`, true); }
+  };
+  svg.addEventListener("pointerdown", e => { d.dragging = true; svg.setPointerCapture(e.pointerId); setFromPointer(e); });
+  svg.addEventListener("pointermove", e => { if (d.dragging) setFromPointer(e); });
+  svg.addEventListener("pointerup", () => { d.dragging = false; send(`j${d.idx} ${d.target.toFixed(1)}`); });
+  svg.addEventListener("wheel", e => {
+    e.preventDefault();
+    d.target = Math.max(d.j.min, Math.min(d.j.max, d.target + (e.deltaY < 0 ? 1 : -1)));
+    draw(d); send(`j${d.idx} ${d.target.toFixed(1)}`, true);
+  }, {passive: false});
+  $("dials").appendChild(el);
+  return d;
+}
+function draw(d) {
+  const zeroA = d.toAngle(Math.max(d.j.min, Math.min(d.j.max, 0)));
+  const a = d.toAngle(d.j.deg), ta = d.toAngle(d.target);
+  d.el.querySelector(".val").setAttribute("d", Math.abs(a - zeroA) < 0.5 ? "" : arc(46, Math.min(zeroA, a), Math.max(zeroA, a)));
+  const [nx, ny] = polar(60, 60, 36, a);
+  const n = d.el.querySelector(".needle"); n.setAttribute("x2", nx); n.setAttribute("y2", ny);
+  const [tx, ty] = polar(60, 60, 46, ta);
+  const t = d.el.querySelector(".tgt-dot"); t.setAttribute("cx", tx); t.setAttribute("cy", ty);
+  d.el.querySelector(".deg").textContent = d.j.deg.toFixed(1) + "°";
+  d.el.querySelector(".tgt").textContent = "set " + d.target.toFixed(1) + "°";
+}
+
+// ---------- gripper ----------
+let gripDragging = false;
+$("grip").addEventListener("input", e => { gripDragging = true; $("grip-v").textContent = e.target.value + "%"; send("grip " + e.target.value, true); });
+$("grip").addEventListener("change", e => { gripDragging = false; send("grip " + e.target.value); });
+$("gripf").addEventListener("click", () => send("gripf"));
+
+// ---------- real-bot controls and STOP ----------
+let railPower = false, switchesOn = null;
+$("b-stop").addEventListener("click", () => send("estop"));
+document.addEventListener("keydown", e => { if (e.key === "Escape") send("estop"); });
+$("b-rail").addEventListener("click", () => send(railPower ? "rail off" : "rail on"));
+$("b-arm").addEventListener("click", () => send("arm"));
+$("b-clear").addEventListener("click", () => send("clear"));
+$("b-park").addEventListener("click", () => send("park"));
+$("b-sw").addEventListener("click", () => send(switchesOn === false ? "switches on" : "switches off"));
+
+// ---------- terminal ----------
+const history = []; let hpos = 0;
+$("cmd").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.value.trim()) {
+    const c = e.target.value.trim(); history.push(c); hpos = history.length; e.target.value = "";
+    send(c);
+  } else if (e.key === "ArrowUp" && hpos > 0) { e.target.value = history[--hpos]; e.preventDefault(); }
+  else if (e.key === "ArrowDown") { hpos = Math.min(history.length, hpos + 1); e.target.value = history[hpos] || ""; }
+});
+function addLog(lines) {
+  if (!lines.length) return;
+  const box = $("log"), atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+  for (const l of lines) {
+    const div = document.createElement("div");
+    div.textContent = l.t;
+    if (l.t.startsWith("> ")) div.className = "cmd";
+    else if (/^(Unknown|Could not)/.test(l.t)) div.className = "err";
+    box.appendChild(div);
+  }
+  while (box.childNodes.length > 500) box.removeChild(box.firstChild);
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+
+// ---------- state poll ----------
+let since = 0, failures = 0;
+async function poll() {
+  try {
+    const s = await (await fetch("/api/state?since=" + since)).json();
+    failures = 0;
+    $("mode").className = "badge" + (s.real ? (s.real.online ? (s.real.watch ? " watch" : " real") : " off") : "");
+    $("mode").textContent = s.mode;
+    if (s.real) {
+      const r = s.real;
+      $("realctl").hidden = false;
+      railPower = r.rail_power;
+      $("b-rail").textContent = "Servo power " + (r.rail_power ? "ON" : "OFF");
+      $("b-rail").classList.toggle("on", r.rail_power);
+      $("b-arm").classList.toggle("on", r.nano === "ARMED");
+      switchesOn = r.limit_switches == null ? null : r.limit_switches === 1;
+      $("b-sw").textContent = "Limit switches " + (switchesOn === null ? "?" : switchesOn ? "ON" : "OFF");
+      $("b-sw").classList.toggle("on", switchesOn === true);
+      $("b-sw").classList.toggle("warnbtn", switchesOn === false);
+      const bits = [`Nano ${r.nano}`];
+      if (r.fault) bits.push(`fault ${r.fault}`);
+      if (r.limit_switches === 0) bits.push("limit switches OFF");
+      bits.push(`pack ${r.pack_v == null ? "?" : r.pack_v} V`);
+      if (r.busy) bits.push(r.busy + "…");
+      bits.push("rail scale " + r.rail_scale);
+      $("nano").textContent = bits.join(" · ");
+      $("nano").classList.toggle("warn", !!r.fault || r.nano !== "ARMED");
+    }
+    if (s.speed_text) $("speed-v").textContent = speed + " · " + s.speed_text;
+    if (!dials.length) s.joints.forEach((j, i) => dials.push(makeDial(j, i)));
+    if (camMode === null) { camUrl = s.camera_url; setCam(camUrl ? "bot" : "sim"); }
+    s.joints.forEach((j, i) => {
+      const d = dials[i]; d.j = j;
+      if (!d.dragging) d.target = j.target;
+      draw(d);
+    });
+    const [lo, hi] = s.rail_mm, f = (s.x_mm - lo) / (hi - lo);
+    $("railbot").style.left = `calc(11px + ${f} * (100% - 22px))`;
+    $("rail-lo").textContent = lo.toFixed(0); $("rail-hi").textContent = "+" + hi.toFixed(0);
+    $("rail-x").textContent = (s.x_mm >= 0 ? "+" : "") + s.x_mm.toFixed(0) + " mm";
+    $("grip-now").textContent = s.grip_pct.toFixed(0) + "%";
+    if (!gripDragging) { $("grip").value = Math.round(s.grip_target_pct); $("grip-v").textContent = Math.round(s.grip_target_pct) + "%"; }
+    $("lamp").className = "lamp" + (s.detected ? " on" : s.gripping ? " busy" : "");
+    $("force-t").textContent = s.detected ? "Object held" : s.gripping ? "Closing…" : "Nothing held";
+    $("force-n").textContent = s.force_text || (s.force_n.toFixed(1) + " N");
+    $("summary").textContent = `rail ${s.x_mm >= 0 ? "+" : ""}${s.x_mm.toFixed(0)} mm${s.moving ? " · moving" : ""} · gripper ${s.grip_pct.toFixed(0)}% open`;
+    if (s.log.length) { addLog(s.log); since = s.log[s.log.length - 1].n; }
+  } catch (e) {
+    if (++failures === 3) { $("mode").className = "badge off"; $("mode").textContent = "disconnected"; $("summary").textContent = "dashboard.py is not running"; }
+  }
+  setTimeout(poll, 120);
+}
+poll();
+</script>
+</body>
+</html>

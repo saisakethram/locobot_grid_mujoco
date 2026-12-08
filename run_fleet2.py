@@ -47,8 +47,10 @@ DT = 0.25                   # planning sample step (s)
 HORIZON_PAD = 8.0
 # arm envelope (as-drawn links): upper / forearm / wrist+gripper
 L1, L2, L3 = 0.1357, 0.1861, 0.245
-POSES = {"STOW": (0.0, 0.3, -0.6, 0.0, 0.0),
-         "WORK": (0.0, -0.9, 0.6, -0.2, 0.0)}
+# prototype arm (model_fleet.xml): (yaw, shoulder, elbow, wrist ROLL, wrist PITCH).
+# STOW = its park pose (hanging, arm plane facing W); WORK = leaning out W.
+POSES = {"STOW": (1.5708, 0.0, 0.0, 0.0, 0.0),
+         "WORK": (1.5708, -0.55, 0.0, 0.0, 0.0)}
 CLAW_OPEN, CLAW_CLOSED = 1.2, 0.0   # claw link angle (rad): ~67 mm / 2 mm parallel pad gap
 ARM_PAD = 0.8               # per ARM prim: settle/certify time on top of the computed trajectory T
 WORK_R = 0.30               # work-disc radius (WORK pose reach + margin)
@@ -61,16 +63,17 @@ Z_BASE = 0.145              # J2 shoulder height (world z)
 CH_R, CH_Z = 0.17, (0.23, 0.49)     # chassis slab: vertical capsule
 COL_R, COL_Z = 0.14, (-0.31, 0.23)  # hanging stowed-arm column
 
-def reach_of(q2, q3, q4):
-    """Horizontal arm reach from joint feedback (signed magnitude)."""
-    return abs(L1 * np.sin(q2) + L2 * np.sin(q2 + q3) + L3 * np.sin(q2 + q3 + q4))
+def reach_of(q2, q3, q5):
+    """Horizontal arm reach from joint feedback (signed magnitude). q5 = wrist
+    PITCH; the roll (q4) stays 0 in every planned pose, so it adds nothing."""
+    return abs(L1 * np.sin(q2) + L2 * np.sin(q2 + q3) + L3 * np.sin(q2 + q3 + q5))
 
-def fk3(bx, by, heading, q2, q3, q4):
-    """3D arm points [shoulder, elbow, tip] in world frame."""
+def fk3(bx, by, heading, q2, q3, q5):
+    """3D arm points [shoulder, elbow, tip] in world frame (q5 = wrist pitch)."""
     ch, sh = np.cos(heading), np.sin(heading)
     pts = [(bx, by, Z_BASE)]
     ang, r, z = 0.0, 0.0, 0.0
-    for L, q in ((L1, q2), (L2 + 0.0, q3), (L3, q4)):
+    for L, q in ((L1, q2), (L2 + 0.0, q3), (L3, q5)):
         ang += q
         r -= L * np.sin(ang)      # MuJoCo hinge: +pitch tips the link toward -x
         z -= L * np.cos(ang)
@@ -159,9 +162,9 @@ def simulate_plan(x, y, t0, plan, q_arm=POSES["STOW"]):
             if prim[1] == "WORK":
                 disc_open = (x, y, t - dur - T_BUF)
             elif prim[1] == "STOW" and disc_open is not None:
-                # planned envelope: the WORK pose's real 3D arm, heading +x
-                p = fk3(disc_open[0], disc_open[1], 0.0,
-                        POSES["WORK"][1], POSES["WORK"][2], POSES["WORK"][3])
+                # planned envelope: the WORK pose's real 3D arm (lanes: bot yaw 0)
+                p = fk3(disc_open[0], disc_open[1], POSES["WORK"][0],
+                        POSES["WORK"][1], POSES["WORK"][2], POSES["WORK"][4])
                 for a, b in ((p[0], p[1]), (p[1], p[2])):
                     discs.append((*a, *b, ARM_HW, disc_open[2], t + T_BUF))
                 disc_open = None
@@ -194,8 +197,8 @@ def simulate_plan(x, y, t0, plan, q_arm=POSES["STOW"]):
                 t = min(t + DT, end)
                 samples.append((t, x, y))
     if disc_open is not None:            # never-stowed safety: envelope to horizon
-        p = fk3(disc_open[0], disc_open[1], 0.0,
-                POSES["WORK"][1], POSES["WORK"][2], POSES["WORK"][3])
+        p = fk3(disc_open[0], disc_open[1], POSES["WORK"][0],
+                POSES["WORK"][1], POSES["WORK"][2], POSES["WORK"][4])
         for a, b in ((p[0], p[1]), (p[1], p[2])):
             discs.append((*a, *b, ARM_HW, disc_open[2], t + 1e5))
     return samples, locks, discs, t
@@ -275,11 +278,11 @@ def make_arm_ctl(be):
 
 # ---------------- per-bot executor (reflexes = seatbelt only) ----------------
 class Bot:
-    def __init__(self, name, x0, y0, act, sen, arm, tip, body, color, pri):
+    def __init__(self, name, x0, y0, act, sen, arm, tip, body, color, pri, claw_joint=None):
         self.name, self.x0, self.y0, self.color, self.pri = name, x0, y0, color, pri
         self.A = {k: model.actuator(v).id for k, v in act.items()}
         self.S = {k: model.sensor(v).id for k, v in sen.items()}
-        self.arm_ctl = make_arm_ctl(SimBackend(model, data, arm, tip=tip, body=body))
+        self.arm_ctl = make_arm_ctl(SimBackend(model, data, arm, tip=tip, body=body, claw=claw_joint))
         self.arm_T = 0.0                 # computed T of the running ARM prim
         self.queue, self.prim = [], None
         self.prim_t0 = self.turn_from = 0.0
@@ -308,9 +311,10 @@ class Bot:
         data.ctrl[self.A["claw"]] = float(np.clip(v, CLAW_CLOSED, CLAW_OPEN))
 
     def arm_q(self):
+        """(shoulder, elbow, wrist PITCH) — the planar chain."""
         return (data.sensordata[self.S["q2"]],
                 data.sensordata[self.S["q3"]],
-                data.sensordata[self.S["q4"]])
+                data.sensordata[self.S["q5"]])
 
     def arm_segments(self):
         """Live 3D envelope: [shoulder->elbow, elbow->tip] in world frame."""
@@ -332,7 +336,7 @@ class Bot:
             self._stow_latch = False
         # mid-pick / holding a cube the arm is out on purpose, even when its
         # reach is short: never certified (seatbelt holds, reservation carries a disc)
-        return self._stow_latch and not picking(self)
+        return self._stow_latch and (not picking(self) or carrying(self))
 
     def idle(self):
         return self.prim is None and not self.queue
@@ -386,9 +390,9 @@ class Bot:
             self.stop_drives()
             tgt = POSES[self.prim[1]]
             traj_done = self.arm_ctl.done(data.time)    # trajectory ran to T
-            q2, q3, q4 = self.arm_q()
+            q2, q3, q5 = self.arm_q()
             settled = traj_done and max(abs(q2 - tgt[1]), abs(q3 - tgt[2]),
-                                        abs(q4 - tgt[3])) < 0.12
+                                        abs(q5 - tgt[4])) < 0.12
             if self.prim[1] == "STOW":
                 # ringing must DIE before certification: reach continuously
                 # under 0.13 for 0.6 s (post-overshoot), not just touched once
@@ -468,14 +472,14 @@ bots = [
     Bot("bot1", 0.741, 0.231,
         dict(dx="drive_x", dy="drive_y", yawh="yaw_hold", claw="claw"),
         dict(x="bot_x_pos", y="bot_y_pos", yaw="bot_yaw_pos",
-             q1="q1_pos", q2="q2_pos", q3="q3_pos", q4="q4_pos", claw="claw_pos"),
-        ["a1", "a2", "a3", "a4", "a5"], "tip", "bot", "#1a8c99", 0),
+             q1="q1_pos", q2="q2_pos", q3="q3_pos", q4="q4_pos", q5="q5_pos", claw="claw_pos"),
+        ["a1", "a2", "a3", "a4", "a5"], "tip", "bot", "#1a8c99", 0, "claw_r"),
     Bot("bot2", 1.0, 0.551,
         dict(dx="drive2_x", dy="drive2_y", yawh="yaw2_hold", claw="claw_b2"),
         dict(x="b2_x_pos", y="b2_y_pos", yaw="b2_yaw_pos",
-             q1="q1_b2_pos", q2="q2_b2_pos", q3="q3_b2_pos", q4="q4_b2_pos",
+             q1="q1_b2_pos", q2="q2_b2_pos", q3="q3_b2_pos", q4="q4_b2_pos", q5="q5_b2_pos",
              claw="claw_b2_pos"),
-        ["a1_b2", "a2_b2", "a3_b2", "a4_b2", "a5_b2"], "tip_b2", "bot2", "#d85a30", 1),
+        ["a1_b2", "a2_b2", "a3_b2", "a4_b2", "a5_b2"], "tip_b2", "bot2", "#d85a30", 1, "claw_r_b2"),
 ]
 
 # ---------------- THE PLANNER ----------------
@@ -539,8 +543,8 @@ def assign(bot, tx, lane, work=False):
                 if abs(sl - by) < 0.12 and abs(sxc - bx) < 0.35:
                     continue                      # not on me
                 spots.append((sxc, sl))
-        if picking(other):
-            spots = []                            # never shunt a bot mid-pick
+        if picking(other) and not carrying(other):
+            spots = []                            # never shunt a bot mid-pick (carrying is fine)
         for sxc, sl in spots:
             shunt = try_schedule(other, bot, sxc, sl, now)
             if shunt is None:
@@ -592,7 +596,8 @@ axcam = fig.add_subplot(gs[1, 2])
 
 im3d = ax3d.imshow(np.zeros((H3D, W3D, 3), dtype=np.uint8))
 ax3d.set_xticks([]); ax3d.set_yticks([])
-ax3d.set_title("3D · click=move · s=stow g=claw p=pick o=put back · colour + dial + table click = place", fontsize=8)
+ax3d.set_title("3D · click=move · s=stow g=claw p=pick o=put back · colour + dial + table click = place"
+               " (the bot parks to match the angle)", fontsize=8)
 
 ax.set_aspect("equal"); ax.set_xlim(-0.05, 2.0); ax.set_ylim(-0.06, 0.85)
 ax.set_facecolor("#f4f3ef")
@@ -663,10 +668,10 @@ arm_title = axarm.set_title("", fontsize=9)
 
 def arm_side_view(bot):
     """Joint positions in the reach(r)-drop(z) plane from live feedback."""
-    q2, q3, q4 = bot.arm_q()
+    q2, q3, q5 = bot.arm_q()
     pts = [(0.0, 0.0)]
     ang, r, z = 0.0, 0.0, 0.0
-    for L, q in ((L1, q2), (L2, q3), (L3, q4)):
+    for L, q in ((L1, q2), (L2, q3), (L3, q5)):
         ang += q
         r -= L * np.sin(ang)      # match MuJoCo: screen-right = bot forward
         z -= L * np.cos(ang)
@@ -676,9 +681,10 @@ def arm_side_view(bot):
 # sliders live under the schematic
 _p = axarm.get_position()
 axarm.set_position([_p.x0, _p.y0 + 0.52 * _p.height, _p.width, 0.48 * _p.height])
-slider_defs = [("q1 yaw", -3.1, 3.1, 0.0), ("q2 shoulder", -1.9, 1.9, 0.3),
-               ("q3 elbow", -2.4, 2.4, -0.6), ("q4 wrist", -1.9, 1.9, 0.0),
-               ("q5 roll", -3.1, 3.1, 0.0), ("claw", CLAW_CLOSED, CLAW_OPEN, CLAW_CLOSED)]
+_slo, _shi = bots[0].arm_ctl.soft_lo, bots[0].arm_ctl.soft_hi      # the prototype's soft ranges
+slider_defs = [(nm, _slo[i], _shi[i], POSES["STOW"][i]) for i, nm in
+               enumerate(("q1 yaw", "q2 shoulder", "q3 elbow", "q4 roll", "q5 pitch"))] \
+              + [("claw", CLAW_CLOSED, CLAW_OPEN, CLAW_CLOSED)]
 sliders = []
 for i, (nm, lo, hi, v0) in enumerate(slider_defs):
     sa = fig.add_axes([_p.x0 + 0.055, _p.y0 + (0.40 - i * 0.075) * _p.height,
@@ -776,15 +782,47 @@ def perceive():
         perc["artists"] += ax.plot(xy[:, 0], xy[:, 1], color="#f0f", lw=1, zorder=8)
     cam_title.set_text(f"{b.name} {cam} · {len(dets)} cube{'s' * (len(dets) != 1)}"
                        + (f" · err {worst:.1f} mm · click to pick" if dets else
-                          " · none (arm out? park at a lane end)"))
+                          " · none (arm out? park over a side table)"))
 
 # ---- picking & placing (pick.py) ----
 pickers = {}                        # bot name -> its latest Picker (kept for the status)
 tasks = {}                          # bot name -> (colour, dest): driving to its table first
 registry = perception.CubeRegistry(model)   # where each cube is believed to be
-PARK_X = X_MAX                      # lane end: every table spot within reach from here
+# The prototype arm grips along its heading, so a cube can only be picked
+# (or set down at an angle) from where its bearing matches that angle:
+# REACH.park() gives those bot x's; a task drives there first.
+REACH = pick.Reach(model, bots[0].arm_ctl)        # both bots carry the same arm
+PARK_TOL = 0.006                                 # m: parked "at" a spot (DRIVE_X stops within 4 mm)
 TABLE_LANE = [min((LANE_A, LANE_B), key=lambda L: abs((lo[1] + hi[1]) / 2 - L))
               for lo, hi, _ in TABLES]
+_park_cache = {}
+
+
+def x_ok(x):
+    """A bot may park at x: inside the rails, clear of the turntable zones (R4)."""
+    return X_MIN <= x <= X_MAX and all(abs(x - st) >= 0.28 for st in (ST_LEFT, ST_RIGHT))
+
+
+def table_others(ti, exclude):
+    """Registry beliefs for the other cubes on table ti (obstacles)."""
+    top = TABLES[ti][2] + perception.CUBE
+    return [o for o in registry.as_detections(top) if o.name != exclude and table_at(o.x, o.y) == ti]
+
+
+def park_for(name, x, y, yaw, prefer=None):
+    """[(bot_x, jaw)] spots on the table's lane from which cube `name` can be
+    gripped at / set down at (x, y, yaw), best first (cached: the map
+    preview asks on every mouse move)."""
+    ti = table_at(x, y)
+    others = table_others(ti, name)
+    key = (name, round(x, 3), round(y, 3), round(yaw, 2), None if prefer is None else round(prefer, 2),
+           tuple((o.name, round(o.x, 3), round(o.y, 3), round(o.yaw, 2)) for o in others))
+    if key not in _park_cache:
+        if len(_park_cache) > 4000:
+            _park_cache.clear()
+        _park_cache[key] = REACH.park(x, y, TABLES[ti][2] + perception.CUBE / 2, yaw,
+                                      TABLE_LANE[ti], x_ok, others, prefer)
+    return _park_cache[key]
 pending = {"colour": None, "yaw": None}   # colour chosen (button) + placing yaw (dial; None = keep)
 
 def picking(b):
@@ -798,11 +836,11 @@ def table_at(x, y):
             return i
     return None
 
-def parked_at_table(b, lane):
-    x, y = b.xy()
-    return b.idle() and abs(y - lane) < 0.01 and x > PARK_X - 0.02
+def parked_at(b, lane, x):
+    bx, by = b.xy()
+    return b.idle() and abs(by - lane) < 0.01 and abs(bx - x) < PARK_TOL
 
-def start_pick(name=None, dest=None, bot=None):
+def start_pick(name=None, dest=None, bot=None, carry=False):
     b = bot or arm_bot()
     if not b.idle():
         say(f"{b.name} is executing a plan — pick when it's parked"); return
@@ -818,101 +856,228 @@ def start_pick(name=None, dest=None, bot=None):
         dets = finders[b.name].detect(cam_renderer.render(), (x, y, b.yaw()))
         registry.update(dets, data.time)
         return dets
+
+    def known():                         # registry beliefs, for cubes out of view
+        out = []
+        for n, s in registry.cubes.items():
+            ti = table_at(s.x, s.y)
+            if ti is not None:
+                out.append(perception.Detection(n, s.x, s.y, TABLES[ti][2] + perception.CUBE, s.yaw, 0, None))
+        return out
     hooks = pick.Hooks(arm=b.arm_ctl, set_claw=b.set_claw, claw_q=b.claw_q,
-                       bot_pose=lambda: (*b.xy(), b.yaw()), look=look)
-    pickers[b.name] = pick.Picker(model, data, hooks, name=name, dest=dest, tables=TABLES)
+                       bot_pose=lambda: (*b.xy(), b.yaw()), look=look, known=known)
+    pickers[b.name] = pick.Picker(model, data, hooks, name=name, dest=dest, tables=TABLES, carry=carry)
     pickers[b.name].announced = False
     say(f"{b.name}: picking {name or 'nearest cube'}"
-        + (f" -> ({dest[0]:.3f}, {dest[1]:.3f})" if dest else ""), 2.5)
+        + (f" -> ({dest[0]:.3f}, {dest[1]:.3f})" if dest else "")
+        + (" to carry it" if carry else ""), 2.5)
+    return pickers[b.name]
+
+def spot_check(name, x, y, yaw, prefer=None):
+    """Can cube `name` go at (x, y, yaw)? Uses what the registry believes is
+    on that table. Returns (problem or None, (det, jaw), jaws_clear, park_x):
+    jaw / park_x = where the bot must stand and how the jaws will sit."""
+    ti = table_at(x, y)
+    top = TABLES[ti][2] + perception.CUBE
+    goal = perception.Detection(name, x, y, top, yaw, 0, None)
+    lo, hi = np.array(TABLES[ti][0]), np.array(TABLES[ti][1])
+    c = goal.corners_xy()
+    if np.any(c < lo + pick.TABLE_EDGE) or np.any(c > hi - pick.TABLE_EDGE):
+        return "too close to the table edge", (goal, yaw), True, None
+    for o in table_others(ti, name):
+        if pick.overlaps(goal, o, pick.PLACE_GAP):
+            return f"that spot is too close to {o.name}", (goal, yaw), True, None
+    opts = park_for(name, x, y, yaw, prefer)
+    if not opts:
+        return ("no parking spot reaches it at that angle (or the jaws hit a neighbour)",
+                (goal, yaw), False, None)
+    bx, jaw = opts[0]
+    return None, (goal, jaw), True, bx
+
+TRAVEL_RETRY, TRAVEL_GIVE_UP = 2.0, 90.0     # s: re-plan the drive to the far table
+
+
+class Task:
+    """One cube move, advanced by step_tasks():
+         to_src   driving to the cube's table
+         pick     picking (same table: the Picker also places; other table:
+                  it lifts and goes to the carry pose)
+         to_dst   carrying — (re)trying to schedule the drive to the far table
+         driving  carrying, on the way
+         place    setting it down on the far table, verifying
+    """
+
+    def __init__(self, colour, bot, src_lane, dst_lane, dest, yaw, goto=None,
+                 src_x=None, dst_x=None, cross=None):
+        self.colour, self.bot = colour, bot
+        self.src_lane, self.dst_lane = src_lane, dst_lane
+        self.src_x, self.dst_x = src_x, dst_x    # where to park for the pick / the place
+        self.dest, self.yaw = dest, yaw          # dest None = pick & hold
+        self.goto = goto                         # (x, lane): just drive there carrying (map click)
+        self.stage, self.retry_t, self.deadline = "to_src", 0.0, 0.0
+        if cross is None:                        # carry = the place needs another park spot
+            cross = goto is not None or (dest is not None and (
+                abs(dst_lane - src_lane) > 0.01 or abs(dst_x - src_x) > PARK_TOL))
+        self.cross = cross
+
+    def target(self):
+        """What the map outlines while the task runs (x, y, yaw) or None."""
+        if self.dest is None:
+            return None
+        return (*self.dest, self.yaw if self.yaw is not None else registry.cubes[self.colour].yaw)
+
+
+def carrying(b):
+    p = pickers.get(b.name)
+    return p is not None and p.state == "carrying"
 
 def request(colour, dest=None, yaw=None):
-    """Pick `colour` and put it at dest (world yaw `yaw`, None = keep) — or
-    just pick and hold it when dest is None: find its table (registry), send
-    that table's bot to the lane end if it isn't there, then pick (& place)."""
+    """Pick `colour` and put it at dest (world yaw `yaw`, None = keep) — on
+    its own table or the other one — or just pick and hold it (dest None).
+    Finds its table (registry), sends that table's bot there, picks; for the
+    other table it carries the cube over (the planner routes it through a
+    turntable and shunts the other bot aside if it's parked there) and places."""
     s = registry.cubes.get(colour)
     ti = table_at(s.x, s.y) if s else None
     if ti is None:
         say(f"{colour}: not on a table as far as I know"); return
-    lane = TABLE_LANE[ti]
-    if dest is None:                                     # pick & hold
-        return dispatch_task(colour, None, lane)
-    if table_at(*dest) != ti:
-        say(f"{colour} is on table {'AB'[ti]} — moving cubes between tables isn't supported yet"); return
-    # cheap checks against what we believe is on the table (the Picker
-    # re-checks against a fresh look, including jaw room, before moving)
-    goal_yaw = s.yaw if yaw is None else yaw
-    problem, _, jaw_ok = spot_check(colour, dest[0], dest[1], goal_yaw, goal_yaw)
-    if problem or not jaw_ok:
-        say(f"{colour}: {problem or 'no room for the jaws there (too close to a neighbour)'}"); return
-    dispatch_task(colour, (*dest, yaw) if yaw is not None else dest, lane)
-
-def spot_check(name, x, y, yaw, base_jaw):
-    """Can cube `name` go at (x, y, yaw)? Uses what the registry believes is
-    on that table. Returns (problem or None, (det, jaw), jaws_clear)."""
-    ti = table_at(x, y)
-    top = TABLES[ti][2] + perception.CUBE
-    goal = perception.Detection(name, x, y, top, yaw, 0, None)
-    others = [o for o in registry.as_detections(top) if o.name != name and table_at(o.x, o.y) == ti]
-    jaw, jaw_ok = pick.choose_jaw(goal, base_jaw, others)
-    lo, hi = np.array(TABLES[ti][0]), np.array(TABLES[ti][1])
-    c = goal.corners_xy()
-    if np.any(c < lo + pick.TABLE_EDGE) or np.any(c > hi - pick.TABLE_EDGE):
-        return "too close to the table edge", (goal, jaw), jaw_ok
-    for o in others:
-        if pick.overlaps(goal, o, pick.PLACE_GAP):
-            return f"that spot is too close to {o.name}", (goal, jaw), jaw_ok
-    return None, (goal, jaw), jaw_ok
-
-def dispatch_task(colour, target, lane):
-    """Give the task to the lane's bot: pick now if it's parked at the table,
-    else drive it there first (step_tasks starts the pick on arrival)."""
+    for b in bots:
+        pk = pickers.get(b.name)
+        if pk is not None and pk.state in ("holding", "carrying") and pk.target.name == colour:
+            say(f"{b.name} is holding {colour} — click a table spot to put it down"); return
+    src_lane = TABLE_LANE[ti]
     free = [b for b in bots if not picking(b) and b.name not in tasks]
     if not free:
         say("both bots are busy"); return
-    b = max([b for b in free if abs(b.xy()[1] - lane) < 0.02] or free, key=lambda b: b.xy()[0])
-    if parked_at_table(b, lane):
-        start_pick(colour, target, bot=b)
-    elif assign(b, PARK_X, lane):
-        tasks[b.name] = (colour, target, lane)
-        say(f"{b.name}: driving to the table for {colour}", 3.0)
+    b = max([b for b in free if abs(b.xy()[1] - src_lane) < 0.02] or free, key=lambda b: b.xy()[0])
+    on_lane = abs(b.xy()[1] - src_lane) < 0.02
+    opts = park_for(colour, s.x, s.y, s.yaw, prefer=b.xy()[0] if on_lane else None)
+    if not opts:
+        say(f"{colour}: no parking spot lets the jaws meet it square (or a neighbour is in the way)"); return
+    src_x = opts[0][0]
+    dst_lane, dst_x = src_lane, None
+    if dest is not None:
+        goal_yaw = s.yaw if yaw is None else yaw
+        problem, _, _, dst_x = spot_check(colour, dest[0], dest[1], goal_yaw, prefer=src_x)
+        if problem:
+            say(f"{colour}: {problem}"); return
+        dst_lane = TABLE_LANE[table_at(*dest)]
+    t = Task(colour, b, src_lane, dst_lane, dest, yaw, src_x=src_x, dst_x=dst_x)
+    tasks[b.name] = t
+    if parked_at(b, src_lane, src_x):
+        start_task_pick(t)
+    elif assign(b, src_x, src_lane):
+        say(f"{b.name}: driving to x={src_x:.3f} for {colour}", 3.0)
     else:
+        del tasks[b.name]
         say(f"{b.name} can't get to the table right now (no clean schedule)")
 
+def start_task_pick(t):
+    same = None if (t.dest is None or t.cross) else ((*t.dest, t.yaw) if t.yaw is not None else t.dest)
+    if start_pick(t.colour, same, bot=t.bot, carry=t.cross) is None:
+        tasks.pop(t.bot.name, None)
+        return
+    t.stage = "pick"
+
+def carry_to(t):
+    """The bot is carrying: head for the far table (retry while blocked)."""
+    t.stage, t.retry_t, t.deadline = "to_dst", data.time, data.time + TRAVEL_GIVE_UP
+
 def step_tasks():
-    for name in list(tasks):
-        b = next(bb for bb in bots if bb.name == name)
-        if not b.idle():
-            continue
-        colour, target, lane = tasks.pop(name)
-        if parked_at_table(b, lane):
-            start_pick(colour, target, bot=b)
-        else:
-            say(f"{name} didn't reach the table — {colour} task dropped")
+    now = data.time
+    for name, t in list(tasks.items()):
+        b, pk = t.bot, pickers.get(name)
+        if t.stage == "to_src":
+            if b.idle():
+                if parked_at(b, t.src_lane, t.src_x):
+                    start_task_pick(t)
+                else:
+                    tasks.pop(name)
+                    say(f"{name} didn't reach the table — {t.colour} task dropped")
+        elif t.stage == "pick":
+            if pk.state in ("failed", "done") or (pk.state == "holding" and t.dest is None):
+                tasks.pop(name)                  # the Picker reports the outcome
+            elif pk.state == "carrying":
+                carry_to(t)
+            elif pk.state == "holding" and t.cross:     # couldn't reach the carry pose
+                tasks.pop(name)
+                say(f"{name}: {pk.reason} — holding {t.colour}", 6.0)
+        elif t.stage == "to_dst":
+            if now >= t.retry_t:
+                gx, glane = t.goto if t.goto else (t.dst_x, t.dst_lane)
+                if assign(b, gx, glane):
+                    t.stage = "driving"
+                    say(f"{name}: carrying {t.colour} "
+                        + (f"to x={gx:.2f}" if t.goto else
+                           f"to x={gx:.3f} by table {'AB'[TABLE_LANE.index(t.dst_lane)]}"), 3.0)
+                elif now > t.deadline:
+                    tasks.pop(name)
+                    say(f"{name}: no route to the far table — still carrying {t.colour}; "
+                        f"click a table spot to try again", 8.0)
+                else:
+                    t.retry_t = now + TRAVEL_RETRY
+        elif t.stage == "driving":
+            if b.idle() and t.goto:
+                tasks.pop(name)                  # arrived; still carrying
+                say(f"{name}: carrying {t.colour} — click a table spot to set it down", 5.0)
+            elif b.idle():
+                if parked_at(b, t.dst_lane, t.dst_x):
+                    err = pk.place_at(now, t.dest[0], t.dest[1], t.yaw)
+                    if err:
+                        tasks.pop(name)
+                        say(f"{name}: can't set {t.colour} down there — {err}; click another spot", 8.0)
+                    else:
+                        pk.announced = False
+                        t.stage = "place"
+                else:
+                    carry_to(t)                  # pre-empted on the way: re-plan
+        elif t.stage == "place":
+            if not pk.busy:
+                tasks.pop(name)
 
 def table_click(x, y):
-    """A click on a table: place the chosen colour there, or put down the
-    cube a parked bot is holding."""
+    """A click on a table: place the chosen colour there — or put down the
+    cube a bot is holding/carrying (carrying it over first if the spot is on
+    the other table)."""
     if pending["colour"]:
         colour, yaw = pending["colour"], pending["yaw"]
         select_colour(None)
         ghost.set_data([], [])
         request(colour, (x, y), yaw)
         return
-    for b in bots:
-        p = pickers.get(b.name)
-        if p is not None and p.state == "holding":
-            err = p.place_at(data.time, x, y)
-            if err:
-                say(f"{b.name}: can't put {p.target.name} there — {err}")
-            else:
-                p.announced = False
-                say(f"{b.name}: putting {p.target.name} at ({x:.3f}, {y:.3f})", 2.5)
-            return
-    say("choose a colour first (buttons under the camera), then click the table")
+    b = holder()
+    if b is None:
+        say("choose a colour first (buttons under the camera), then click the table"); return
+    if b.name in tasks:
+        say(f"{b.name} is busy with a task"); return
+    pk = pickers[b.name]
+    nm, yaw = pk.target.name, pk.held_yaw()
+    problem, _, _, dst_x = spot_check(nm, x, y, yaw, prefer=b.xy()[0])
+    if problem:
+        say(f"{b.name}: can't put {nm} there — {problem}"); return
+    lane = TABLE_LANE[table_at(x, y)]
+    if b.idle() and abs(b.xy()[1] - lane) < 0.01 and pk.place_at(data.time, x, y, pk.hold_yaw) is None:
+        pk.announced = False                     # reachable right from here
+        say(f"{b.name}: putting {nm} at ({x:.3f}, {y:.3f})", 2.5)
+        return
+    t = Task(nm, b, lane, lane, (x, y), pk.hold_yaw, dst_x=dst_x, cross=True)   # carry it there
+    tasks[b.name] = t
+    if pk.state == "carrying":
+        carry_to(t)
+    else:
+        err = pk.stow_carry(data.time)
+        if err:
+            tasks.pop(b.name)
+            say(f"{b.name}: can't go to the carry pose — {err}"); return
+        t.stage = "pick"                         # step_tasks moves on once it's carrying
+        t.src_lane = LANE_A if abs(b.xy()[1] - LANE_A) < 0.02 else LANE_B
+    say(f"{b.name}: carrying {nm} to x={dst_x:.3f}", 3.0)
 
 def place_back():
     b = arm_bot()
     p = pickers.get(b.name)
+    if p is not None and p.state == "carrying":
+        say(f"{b.name} is carrying {p.target.name} — click a table spot to set it down"); return
     if p is None or not p.place_back(data.time):
         say(f"{b.name} isn't holding a cube"); return
     p.announced = False
@@ -923,6 +1088,9 @@ def step_pickers():
     for name, p in pickers.items():
         if p.busy:
             p.step(data.time)
+        elif p.state == "carrying" and p.grip_lost():
+            p.reason, p.state, p.announced = p.grip_lost(), "failed", False
+            tasks.pop(name, None)
         elif not p.announced:
             p.announced = True
             if p.state == "failed":
@@ -930,10 +1098,12 @@ def step_pickers():
             elif p.state == "holding":
                 dial.set(p.held_yaw())
                 dial.set_jaws(p._jaw_for(p.held_yaw()) - p.held_yaw(), "ok")
-                dial.title.set_text(f"rotate held {p.target.name}")
-                say(f"{name}: holding {p.target.name} — dial rotates it, click the table to put it down", 5.0)
+                dial.title.set_text(f"place angle, {p.target.name}")
+                say(f"{name}: holding {p.target.name} — dial = angle to set it down at, click the table", 5.0)
             elif p.state == "done":
                 say(f"{name}: {p.target.name} {p.reason}", 5.0)
+            elif p.state == "carrying" and name not in tasks:
+                say(f"{name}: carrying {p.target.name} — click a table spot to set it down", 5.0)
 
 # colour buttons under the camera panel: choose a cube, then click the table
 from matplotlib.widgets import Button
@@ -1067,17 +1237,15 @@ def holder():
     order = [arm_bot()] + [b for b in bots if b is not arm_bot()]
     for b in order:
         p = pickers.get(b.name)
-        if p is not None and p.state == "holding":
+        if p is not None and p.state in ("holding", "carrying"):
             return b
     return None
 
 
 def on_dial(v):
     b = holder()
-    if b is not None:                                   # live: turn the held cube
-        err = pickers[b.name].rotate_held(data.time, v)
-        if err:
-            say(f"{b.name}: can't turn it there — {err}")
+    if b is not None:            # the angle to set it down at (the wrist can't turn it in the
+        pickers[b.name].hold_yaw = v                    # air: the bot parks to match instead)
     elif pending["colour"]:                             # the angle to place at
         pending["yaw"] = v
     else:
@@ -1119,7 +1287,9 @@ def update_ghost(event):
     if what and event.inaxes == ax and event.xdata is not None \
             and table_at(event.xdata, event.ydata) is not None:
         nm, yaw, base_jaw = what
-        problem, (g, jaw), jaw_ok = spot_check(nm, event.xdata, event.ydata, yaw, base_jaw)
+        b = holder()
+        problem, (g, jaw), jaw_ok, _ = spot_check(nm, event.xdata, event.ydata, yaw,
+                                                  prefer=b.xy()[0] if b is not None else None)
         c = g.corners_xy()
         if problem:          # bad spot: black outline crossed out (a red outline would be ambiguous for the red cube)
             xy = np.vstack([c, c[:1], c[2:3], [[np.nan, np.nan]], c[1:2], c[3:4]])
@@ -1142,7 +1312,36 @@ def update_ghost(event):
     dial.set_jaws(what[2] - what[1] if what else 0.0, "ok" if what else "hidden")
 
 
+def sync_dial():
+    """Keep the dial on what it actually controls (checked every frame —
+    it used to be set only when a pick finished, so it could show a cube
+    another bot had held earlier):
+      a colour selected -> that colour's placing angle (set by the user);
+      else the selected bot's held/carried cube (else any bot's) -> its angle;
+      else nothing."""
+    if dial.dragging:
+        return
+    if pending["colour"]:
+        title = f"place angle: {pending['colour']}"
+    else:
+        b = holder()
+        if b is not None:
+            p = pickers[b.name]
+            nm, yaw = p.target.name, p.held_yaw()
+            title = f"{b.name}: place angle, {nm}"
+            if abs((dial.value - yaw + np.pi) % (2 * np.pi) - np.pi) > 1e-3:
+                dial.set(yaw)
+            if not ghost_jaws[0].get_visible():     # the map preview owns the colour while hovering
+                dial.set_jaws(p._jaw_for(yaw) - yaw, "ok")
+        else:
+            title = "rotate cube"
+            if dial.jaw_state != "hidden":
+                dial.set_jaws(0.0, "hidden")
+    if dial.title.get_text() != title:
+        dial.title.set_text(title)
+
 def redraw():
+    sync_dial()
     for c, cm in zip(CUBES, cube_marks):
         cm.set_data([data.xpos[c.id][0]], [data.xpos[c.id][1]])
     for a in dest_artists:                       # where cubes are headed
@@ -1150,8 +1349,8 @@ def redraw():
     dest_artists.clear()
     goals = [(p.dest_det, p.target.name) for p in pickers.values()
              if p.busy and p.dest_det is not None and p.state != "verify"]
-    goals += [(perception.Detection(c, t[0], t[1], 0, t[2] if len(t) > 2 else registry.cubes[c].yaw, 0, None), c)
-              for c, t, _ in tasks.values() if t is not None]
+    goals += [(perception.Detection(t.colour, *t.target(), 0, 0, None), t.colour)
+              for t in tasks.values() if t.target() is not None and t.stage != "place"]
     for g, nm in goals:
         xy = np.vstack([g.corners_xy(), g.corners_xy()[:1]])
         dest_artists.extend(ax.plot(xy[:, 0], xy[:, 1], "--", lw=1.2, zorder=9,
@@ -1262,7 +1461,7 @@ def on_press(event):
             uv = dt.corners_uv
             if uv[:, 0].min() <= event.xdata <= uv[:, 0].max() and uv[:, 1].min() <= event.ydata <= uv[:, 1].max():
                 select_colour(None)
-                start_pick(dt.name)
+                request(dt.name)
                 return
         return
     if event.inaxes != ax or event.xdata is None:
@@ -1279,8 +1478,28 @@ def on_press(event):
     work = (event.button == 3)                      # right-click = WORK task
     bot = bots[selected - 1] if selected else \
         min(bots, key=lambda b: abs(b.xy()[0] - tx) + (0.5 if not b.idle() else 0))
+    if bot.name in tasks:
+        say(f"{bot.name} is busy with a task"); return
+    pk = pickers.get(bot.name)
+    if pk is not None and pk.state in ("holding", "carrying"):
+        # drive with the cube: tuck it into the carry pose first (if it isn't),
+        # then the task schedules the drive
+        if work:
+            say(f"{bot.name} has a cube — set it down before a WORK task"); return
+        t = Task(pk.target.name, bot, lane, lane, None, None, goto=(tx, lane), cross=True)
+        tasks[bot.name] = t
+        if pk.state == "carrying":
+            carry_to(t)
+        else:
+            err = pk.stow_carry(data.time)
+            if err:
+                tasks.pop(bot.name)
+                say(f"{bot.name}: can't go to the carry pose — {err}"); return
+            t.stage = "pick"                     # step_tasks drives once it's carrying
+        say(f"{bot.name}: tucking {pk.target.name} in and driving to x={tx:.2f}", 3.0)
+        return
     if picking(bot):
-        say(f"{bot.name} is picking/holding a cube — o puts it back first"); return
+        say(f"{bot.name} is mid-pick — wait for it to finish"); return
     other = bots[0] if bot is bots[1] else bots[1]
     ot = other.target
     if ot and abs(tx - ot[0]) < 0.26 and abs(lane - ot[1]) < 0.01:
@@ -1329,8 +1548,11 @@ def on_key(event):
             colour = pending["colour"]
             select_colour(None)
             request(colour)
-        else:                                  # nothing selected: nearest cube, selected bot
-            start_pick()
+        elif perc["dets"]:                     # nothing selected: the nearest cube in view
+            bx, by = arm_bot().xy()
+            request(min(perc["dets"], key=lambda d: np.hypot(d.x - bx, d.y - by)).name)
+        else:
+            say(f"{arm_bot().name}: no cube in view")
     elif event.key == "o":
         place_back()
     elif event.key == "escape" and pending["colour"]:
@@ -1357,7 +1579,7 @@ for b in bots:                         # start stowed, holding
     b.arm_ctl.be.set_pose(POSES["STOW"])
     mujoco.mj_forward(model, data)
     b.arm_ctl = make_arm_ctl(b.arm_ctl.be)
-JOINTS = ["j1_yaw", "j2_shoulder", "j3_elbow", "j4_wrist_pitch", "j5_wrist_roll"]
+JOINTS = ["j1_yaw", "j2_shoulder", "j3_elbow", "j4_wrist_roll", "j5_wrist_pitch"]
 logger = JointLogger(model, data, [(bots[0], JOINTS, "tip"),
                                    (bots[1], [j + "_b2" for j in JOINTS], "tip_b2")])
 if "--log" in sys.argv:
